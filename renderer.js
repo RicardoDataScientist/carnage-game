@@ -2028,126 +2028,126 @@
         ctx.save();
         ctx.translate(cx, bottomY);
 
-        // Ground shadow under chunky LEGO Mecha boots
+        // Ground shadow under colossal chunky LEGO Mecha boots
         if (p.onGround) {
-          ctx.fillStyle = 'rgba(8, 8, 16, 0.5)';
+          ctx.fillStyle = 'rgba(8, 8, 16, 0.54)';
           ctx.beginPath();
-          ctx.ellipse(0, 2, 74, 11, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 3, 152, 20, 0, 0, Math.PI * 2);
           ctx.fill();
         }
 
-        // Crimson-Gold Cyber Reactor Aura behind Carnage Mecha
-        const mechAura = ctx.createRadialGradient(0, -118 - bob, 16, 0, -118 - bob, 140);
-        mechAura.addColorStop(0, 'rgba(230, 25, 46, 0.34)');
-        mechAura.addColorStop(0.65, 'rgba(255, 130, 30, 0.14)');
+        // Crimson-Gold Cyber Reactor Aura behind Colossal Carnage Mecha
+        const mechAura = ctx.createRadialGradient(0, -220 - bob, 24, 0, -220 - bob, 255);
+        mechAura.addColorStop(0, 'rgba(230, 25, 46, 0.36)');
+        mechAura.addColorStop(0.65, 'rgba(255, 130, 30, 0.16)');
         mechAura.addColorStop(1, 'rgba(230, 25, 46, 0)');
         ctx.fillStyle = mechAura;
         ctx.beginPath();
-        ctx.arc(0, -118 - bob, 140, 0, Math.PI * 2);
+        ctx.arc(0, -220 - bob, 255, 0, Math.PI * 2);
         ctx.fill();
 
-        // Super Furacão rings around Carnage Mecha!
+        // Super Furacão rings around Colossal Carnage Mecha!
         if (isSuper) {
           for (let ring = 0; ring < 5; ring++) {
-            const ry = -32 - ring * 44;
-            const rw = 96 + ring * 16 + Math.sin(t * 25 + ring) * 8;
+            const ry = -55 - ring * 74;
+            const rw = 168 + ring * 24 + Math.sin(t * 25 + ring) * 12;
             ctx.strokeStyle = ring % 2 === 0 ? '#ffd229' : '#e6192e';
-            ctx.lineWidth = 7;
+            ctx.lineWidth = 9;
             ctx.beginPath();
-            ctx.ellipse(0, ry, rw, 18, Math.sin(t * 18 + ring) * 0.12, 0, Math.PI * 2);
+            ctx.ellipse(0, ry, rw, 26, Math.sin(t * 18 + ring) * 0.1, 0, Math.PI * 2);
             ctx.stroke();
           }
         }
 
         ctx.save();
-        const recoilX = (p.mechaGunFlash || 0) > 0 ? -4 : 0;
+        const recoilX = (p.mechaGunFlash || 0) > 0 ? -7 : 0;
         ctx.translate(recoilX * p.facing, -bob);
         ctx.scale(p.facing * (p.scaleX || 1), p.scaleY || 1);
         if (tilt !== 0) {
-          ctx.translate(0, -110);
+          ctx.translate(0, -210);
           ctx.rotate(tilt);
-          ctx.translate(0, 110);
+          ctx.translate(0, 210);
         }
 
-        // Twin Rocket Thruster Jets under LEGO Feet when jumping / airborne!
+        // Twin Giant Rocket Thruster Jets under LEGO Feet when jumping / airborne!
         if (airborne) {
-          const jetH = 26 + Math.sin(t * 48) * 9;
-          for (const fx of [-28, 28]) {
+          const jetH = 48 + Math.sin(t * 48) * 16;
+          for (const fx of [-58, 58]) {
             ctx.fillStyle = '#ff5a00';
             ctx.beginPath();
-            ctx.moveTo(fx - 12, -2);
+            ctx.moveTo(fx - 22, -2);
             ctx.lineTo(fx, jetH);
-            ctx.lineTo(fx + 12, -2);
+            ctx.lineTo(fx + 22, -2);
             ctx.closePath();
             ctx.fill();
             ctx.fillStyle = '#ffd229';
             ctx.beginPath();
-            ctx.moveTo(fx - 6, -2);
+            ctx.moveTo(fx - 11, -2);
             ctx.lineTo(fx, jetH * 0.65);
-            ctx.lineTo(fx + 6, -2);
+            ctx.lineTo(fx + 11, -2);
             ctx.closePath();
             ctx.fill();
           }
         }
 
-        const drawH = 236;
-        const drawW = spriteReady ? drawH * (img.naturalWidth / img.naturalHeight) : 230;
+        const drawH = 435;
+        const drawW = spriteReady ? drawH * (img.naturalWidth / img.naturalHeight) : 395;
         if (spriteReady) {
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(img, -drawW * 0.5, -drawH + 6, drawW, drawH);
+          ctx.drawImage(img, -drawW * 0.5, -drawH + 8, drawW, drawH);
         } else {
           // Crisp LEGO Carnage Mecha fallback silhouette (with quartered chest emblem!)
           ctx.fillStyle = '#e6192e';
           ctx.strokeStyle = INK;
-          ctx.lineWidth = 4;
-          roundRect(ctx, -44, -172, 88, 96, 12);
+          ctx.lineWidth = 5;
+          roundRect(ctx, -82, -320, 164, 180, 18);
           ctx.fill();
           ctx.stroke();
           ctx.fillStyle = '#14141d';
           ctx.beginPath();
-          ctx.arc(0, -124, 24, 0, Math.PI * 2);
+          ctx.arc(0, -230, 44, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = '#e6192e';
           ctx.beginPath();
-          ctx.moveTo(0, -124); ctx.arc(0, -124, 24, -Math.PI / 2, 0); ctx.closePath(); ctx.fill();
+          ctx.moveTo(0, -230); ctx.arc(0, -230, 44, -Math.PI / 2, 0); ctx.closePath(); ctx.fill();
           ctx.beginPath();
-          ctx.moveTo(0, -124); ctx.arc(0, -124, 24, Math.PI / 2, Math.PI); ctx.closePath(); ctx.fill();
+          ctx.moveTo(0, -230); ctx.arc(0, -230, 44, Math.PI / 2, Math.PI); ctx.closePath(); ctx.fill();
         }
 
-        // 1) Gatling Machine Gun Muzzle Star Flash on Cannon Arm!
+        // 1) Gatling Machine Gun Muzzle Star Flash on Giant Cannon Arm!
         if ((p.mechaGunFlash || 0) > 0) {
-          const gx = drawW * 0.31;
+          const gx = drawW * 0.34;
           const gy = -drawH * 0.45;
           ctx.save();
           ctx.translate(gx, gy);
           ctx.rotate(t * 42);
-          drawStarShape(ctx, 0, 0, 7, 26, 10);
+          drawStarShape(ctx, 0, 0, 7, 42, 16);
           ctx.fillStyle = '#ffd229';
           ctx.fill();
           ctx.strokeStyle = '#ff3a00';
-          ctx.lineWidth = 2.5;
+          ctx.lineWidth = 3.2;
           ctx.stroke();
           ctx.fillStyle = '#ffffff';
           ctx.beginPath();
-          ctx.arc(0, 0, 8, 0, Math.PI * 2);
+          ctx.arc(0, 0, 13, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
 
-        // 2) Roaring Flamethrower Nozzle Cone Jet!
+        // 2) Roaring Giant Flamethrower Nozzle Cone Jet!
         if ((p.mechaFlameFlash || 0) > 0) {
-          const fx = drawW * 0.3;
+          const fx = drawW * 0.33;
           const fy = -drawH * 0.48;
-          const fl = 44 + Math.sin(t * 50) * 12;
-          const fg = ctx.createRadialGradient(fx + 10, fy, 4, fx + 18, fy, fl);
+          const fl = 74 + Math.sin(t * 50) * 18;
+          const fg = ctx.createRadialGradient(fx + 14, fy, 6, fx + 24, fy, fl);
           fg.addColorStop(0, '#ffffff');
           fg.addColorStop(0.35, '#ffd229');
           fg.addColorStop(0.7, '#ff5500');
           fg.addColorStop(1, 'rgba(255, 40, 0, 0)');
           ctx.fillStyle = fg;
           ctx.beginPath();
-          ctx.arc(fx + 14, fy, fl, 0, Math.PI * 2);
+          ctx.arc(fx + 20, fy, fl, 0, Math.PI * 2);
           ctx.fill();
         }
 
@@ -2155,11 +2155,11 @@
         if ((p.mechaMissileFlash || 0) > 0) {
           const mx = drawW * 0.14;
           const my = -drawH * 0.72;
-          const mr = 24 + (p.mechaMissileFlash / 0.24) * 32;
-          const mg = ctx.createRadialGradient(mx, my, 4, mx, my, mr);
+          const mr = 38 + (p.mechaMissileFlash / 0.24) * 48;
+          const mg = ctx.createRadialGradient(mx, my, 6, mx, my, mr);
           mg.addColorStop(0, '#ffffff');
           mg.addColorStop(0.45, '#ffd229');
-          mg.addColorStop(0.8, 'rgba(255, 70, 20, 0.6)');
+          mg.addColorStop(0.8, 'rgba(255, 70, 20, 0.65)');
           mg.addColorStop(1, 'rgba(255, 70, 20, 0)');
           ctx.fillStyle = mg;
           ctx.beginPath();

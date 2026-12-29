@@ -1700,9 +1700,9 @@
           if (!wasOnGround && p.vy > 280) {
             p.scaleX = 1.2;
             p.scaleY = 0.82;
-            if ((p.giantTimer > 0 || p.inMechaTrex) && p.vy > 360) {
-              this._addShake(7, 0.18);
-              this._spawnBurst(p.x + p.w / 2, plat.y, 12, p.inMechaTrex ? '#21d4fd' : '#ffd229', 'circle');
+            if ((p.giantTimer > 0 || p.inMechaTrex || p.inCarnageMecha) && p.vy > 360) {
+              this._addShake(8, 0.2);
+              this._spawnBurst(p.x + p.w / 2, plat.y, 14, p.inMechaTrex ? '#21d4fd' : '#ffd229', 'circle');
             }
           }
           p.vy = 0;
@@ -1879,8 +1879,8 @@
       }
 
       // Crates (break with Whip, Tendril Storm, Super, Giant/Mecha Stomp, or Stomp!)
-      const isColossal = p.giantTimer > 0 || p.inMechaTrex;
-      const colScale = p.inMechaTrex ? 3.55 : gs;
+      const isColossal = p.giantTimer > 0 || p.inMechaTrex || p.inCarnageMecha;
+      const colScale = (p.inMechaTrex || p.inCarnageMecha) ? 3.45 : gs;
       const giantPadX = isColossal ? Math.round(48 * colScale) : 0;
       const giantPadTop = isColossal ? Math.round(92 * colScale) : 0;
       const tendrilRadius = p.tendrilTimer > 0 ? 450 * Math.min(1.5, gs) : 0;
@@ -2117,16 +2117,16 @@
           continue;
         }
 
-        // Check Contact with Carnage (Skyscraper-sized Giant Carnage OR Piloted Mecha T-Rex SMASHES enemies!)
-        const isColossal = p.giantTimer > 0 || p.inMechaTrex;
-        const colScale = p.inMechaTrex ? 3.55 : (p.giantScale || 1);
+        // Check Contact with Carnage (Skyscraper-sized Giant Carnage, LEGO Carnage Mecha OR Piloted Mecha T-Rex SMASHES enemies!)
+        const isColossal = p.giantTimer > 0 || p.inMechaTrex || p.inCarnageMecha;
+        const colScale = (p.inMechaTrex || p.inCarnageMecha) ? 3.45 : (p.giantScale || 1);
         const padX = isColossal ? Math.round(48 * colScale) : -4;
         const padTop = isColossal ? Math.round(92 * colScale) : -4;
         if (this._overlaps(p.x - padX, p.y - padTop, p.w + padX * 2, p.h + padTop, en.x, en.y, en.w, en.h)) {
           const isStomp = p.vy > 80 && p.y + p.h - en.y < 42;
           if (isSuper) {
             if (en.hitCooldown <= 0) this._hitEnemy(en, en.type === 'trex' ? 2 : 1, 'SUPER POW!');
-          } else if (p.inMechaTrex) {
+          } else if (p.inMechaTrex || p.inCarnageMecha) {
             if (en.hitCooldown <= 0) this._hitEnemy(en, en.type === 'trex' ? 3 : 1, 'MECHA SMASH!');
           } else if (p.giantTimer > 0) {
             if (en.hitCooldown <= 0) this._hitEnemy(en, en.type === 'trex' ? 2 : 1, 'MEGA SMASH!');
@@ -2492,10 +2492,10 @@
         p.giantScale = 1;
         if (typeof this.sound.mechaTransform === 'function') this.sound.mechaTransform();
         else this.sound.superActivate();
-        this._addShake(8, 0.24);
-        this._spawnPopup(p.x + p.w / 2, p.y - 165, '🤖 CARNAGE MECHA!', '#ffd229', '#e6192e', 50);
-        this._spawnBurst(p.x + p.w / 2, p.y - 60, 26, '#e6192e', 'star');
-        this._spawnBurst(p.x + p.w / 2, p.y - 60, 18, '#ffd229', 'confetti');
+        this._addShake(11, 0.3);
+        this._spawnPopup(p.x + p.w / 2, p.y - 340, '🤖 CARNAGE MECHA!', '#ffd229', '#e6192e', 56);
+        this._spawnBurst(p.x + p.w / 2, p.y - 180, 32, '#e6192e', 'star');
+        this._spawnBurst(p.x + p.w / 2, p.y - 180, 22, '#ffd229', 'confetti');
         this.showToast('🤖 CARNAGE MECHA! [Num 0] 🔫 METRALHADORA • [V] 🔥 FOGO • [B] 🚀 MÍSSIL!', 3.2);
       } else {
         p.vy = Math.min(p.vy, -320);
@@ -2517,11 +2517,12 @@
 
       const pcx = p.x + p.w / 2;
       const bottomY = p.y + p.h;
-      const gunX = pcx + p.facing * 72;
-      const gunY = bottomY - 106;
-      const spread = (Math.random() - 0.5) * 0.08;
-      const ang = (p.facing === 1 ? 0 : Math.PI) + spread;
-      const spd = 980;
+      const gunX = pcx + p.facing * 134;
+      const gunY = bottomY - 196;
+      const spread = (Math.random() - 0.5) * 0.09;
+      const baseAng = p.facing === 1 ? 0.16 : Math.PI - 0.16;
+      const ang = baseAng + spread;
+      const spd = 1020;
 
       p.mechaGunCooldown = 0.085;
       p.mechaGunFlash = 0.08;
@@ -2532,11 +2533,11 @@
         y: gunY,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        r: 9,
+        r: 12,
         gravity: 0,
         friendly: true,
         fromCarnageMecha: true,
-        life: 0.95
+        life: 1.15
       });
 
       if (typeof this.sound.machineGun === 'function') this.sound.machineGun();
@@ -2560,29 +2561,29 @@
 
       const pcx = p.x + p.w / 2;
       const bottomY = p.y + p.h;
-      const nozzleX = pcx + p.facing * 70;
-      const nozzleY = bottomY - 114;
+      const nozzleX = pcx + p.facing * 132;
+      const nozzleY = bottomY - 208;
 
       p.mechaFlameCooldown = 0.055;
       p.mechaFlameFlash = 0.14;
 
       for (let k = 0; k < 2; k++) {
-        const spread = (Math.random() - 0.5) * 0.34;
-        const baseAng = p.facing === 1 ? 0.04 : Math.PI - 0.04;
+        const spread = (Math.random() - 0.5) * 0.36;
+        const baseAng = p.facing === 1 ? 0.24 : Math.PI - 0.24;
         const ang = baseAng + spread;
-        const spd = 430 + Math.random() * 145;
+        const spd = 500 + Math.random() * 170;
         st.projectiles.push({
           kind: 'flame',
           x: nozzleX,
-          y: nozzleY + (Math.random() - 0.5) * 14,
+          y: nozzleY + (Math.random() - 0.5) * 20,
           vx: Math.cos(ang) * spd,
           vy: Math.sin(ang) * spd,
-          r: 20,
-          gravity: -75,
+          r: 28,
+          gravity: -55,
           friendly: true,
           fromCarnageMecha: true,
-          life: 0.48,
-          maxLife: 0.48
+          life: 0.56,
+          maxLife: 0.56
         });
       }
 
@@ -2604,10 +2605,10 @@
         p.facing = aimWorldPt.x >= pcx ? 1 : -1;
       }
 
-      const podX = pcx + p.facing * 32;
-      const podY = bottomY - 168;
+      const podX = pcx + p.facing * 56;
+      const podY = bottomY - 310;
 
-      let ang = p.facing === 1 ? 0.04 : Math.PI - 0.04;
+      let ang = p.facing === 1 ? 0.28 : Math.PI - 0.28;
       if (aimWorldPt) {
         ang = Math.atan2(aimWorldPt.y - podY, aimWorldPt.x - podX);
       } else {
@@ -3230,12 +3231,10 @@
       const lv = st.level;
       const nearTrex = this._getNearbyTrex();
 
-      // Dynamic cinematic zoom: pulls back progressively across 3 strawberry stages, Carnage Mecha, Mecha T-Rex, or Wild T-Rex!
+      // Dynamic cinematic zoom: pulls back progressively across 3 strawberry stages, Colossal Carnage Mecha, Mecha T-Rex, or Wild T-Rex!
       let targetZoom = 1.46;
-      if (p.inMechaTrex || nearTrex || (p.giantTimer > 0 && (p.giantStage || 0) >= 3)) {
+      if (p.inMechaTrex || p.inCarnageMecha || nearTrex || (p.giantTimer > 0 && (p.giantStage || 0) >= 3)) {
         targetZoom = 0.84;
-      } else if (p.inCarnageMecha) {
-        targetZoom = 1.12;
       } else if (p.giantTimer > 0 && p.giantStage === 2) {
         targetZoom = 1.04;
       } else if (p.giantTimer > 0 && p.giantStage === 1) {
@@ -3260,7 +3259,7 @@
         targetY = 665 - viewH;
       } else {
         targetX = p.x + p.w / 2 - viewW * 0.34 + p.facing * 52;
-        const gs = p.inMechaTrex ? 3.55 : (p.inCarnageMecha ? 2.0 : (p.giantScale || 1));
+        const gs = (p.inMechaTrex || p.inCarnageMecha) ? 3.55 : (p.giantScale || 1);
         const focusY = p.y + p.h - 42 * gs;
         targetY = focusY - viewH * 0.56;
       }
