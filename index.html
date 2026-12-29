@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Carnage: Aventura na Cidade!</title>
+  <link rel="stylesheet" href="style.css?v=18" />
+</head>
+<body>
+  <div id="game-shell">
+    <!-- Main Game Canvas -->
+    <canvas id="game-canvas" width="1280" height="720"></canvas>
+
+    <!-- In-Game HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="comic-pill super-box" aria-label="Super Poder">
+          <span class="pill-label">SUPER</span>
+          <div class="super-track">
+            <div id="hud-super-fill" class="super-fill"></div>
+          </div>
+          <span id="hud-super-hint" class="super-ready-badge hidden">PRONTO! [Num Enter]</span>
+        </div>
+        <div id="hud-giant-box" class="comic-pill giant-box hidden" aria-label="Mega Carnage">
+          <span id="hud-giant-icon" class="giant-icon">🍓</span>
+          <span id="hud-giant-label" class="pill-label giant-label">1/3</span>
+          <div class="giant-track">
+            <div id="hud-giant-fill" class="giant-fill"></div>
+          </div>
+          <span id="hud-giant-time" class="giant-time">10s</span>
+        </div>
+        <div id="hud-mecha-box" class="comic-pill mecha-hud-box hidden" aria-label="Pilotando Mecha T-Rex">
+          <span class="mecha-hud-label">🤖 PILOTO MECHA T-REX</span>
+          <button id="btn-exit-mecha" class="mecha-exit-btn" title="Sair do T-Rex (E)">SAIR [E]</button>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="comic-pill stage-pill">
+          <span id="hud-stage-name">FASE 1</span>
+          <span class="divider">•</span>
+          <span id="hud-stars" class="stars-display">☆☆☆</span>
+        </div>
+        <!-- Boss / Colossal Mecha T-Rex HP Bar -->
+        <div id="boss-bar-wrap" class="boss-bar-wrap hidden">
+          <div id="boss-name-tag" class="boss-name-tag">🕷️ HOMEM-ARANHA — DESAFIO NO TOPO!</div>
+          <div class="boss-track">
+            <div id="boss-hp-fill" class="boss-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="comic-pill score-pill">
+          <span class="orb-icon">🔴</span>
+          <span id="hud-score">0</span>
+        </div>
+        <button id="btn-mute" class="comic-icon-btn" title="Ligar/Desligar Som" aria-label="Som">🔊</button>
+        <button id="btn-touch-toggle" class="comic-icon-btn" title="Mostrar/Ocultar Controles na Tela" aria-label="Controles na tela">📱</button>
+        <button id="btn-pause" class="comic-icon-btn" title="Pausar (P)" aria-label="Pausar">⏸️</button>
+      </div>
+    </div>
+
+    <!-- Floating Quick Tip Banner -->
+    <div id="toast-banner" class="toast-banner hidden"></div>
+
+    <!-- Title / Menu Overlay -->
+    <div id="menu-overlay" class="overlay">
+      <div class="menu-card comic-panel">
+        <div class="comic-burst-tag">EDIÇÃO SUPER-HERÓIS!</div>
+        <h1 class="game-title">
+          <span class="title-carnage">CARNAGE</span>
+          <span class="title-sub">AVENTURA NA CIDADE</span>
+        </h1>
+        <p class="menu-tagline">
+          Corra pelas ruas com vida infinita, solte teias simbiontes em qualquer lugar e derrube os bandidos!
+        </p>
+
+        <!-- Difficulty Selector -->
+        <div class="difficulty-row">
+          <span class="section-label">MODO DE JOGO (❤️ VIDA INFINITA):</span>
+          <div class="diff-buttons">
+            <button id="diff-easy" class="comic-btn diff-btn active" data-diff="easy">
+              ⭐ Modo Diversão <small>(Vida ∞ • Ritmo leve)</small>
+            </button>
+            <button id="diff-normal" class="comic-btn diff-btn" data-diff="normal">
+              ⚡ Modo Turbo <small>(Vida ∞ • Bandidos mais rápidos)</small>
+            </button>
+          </div>
+        </div>
+
+        <!-- Featured Infinite Mode + Story Stages -->
+        <button class="stage-card infinite-card comic-btn selected" id="btn-stage-infinite" data-level="infinite">
+          <div class="infinite-left">
+            <div class="stage-badge sinf">♾️ MODO INFINITO • ALEATÓRIO</div>
+            <div class="stage-title">Cidade Sem Fim!</div>
+            <div class="stage-desc">Cenário gerado randomicamente para sempre — balance com teias e derrote bandidos sem fim!</div>
+          </div>
+          <div class="infinite-record" id="menu-infinite-best">🏆 RECORDE: 0m</div>
+        </button>
+
+        <!-- Stage Select -->
+        <div class="stages-grid" id="stages-grid">
+          <button class="stage-card comic-btn" data-level="0">
+            <div class="stage-badge s1">FASE 1</div>
+            <div class="stage-title">Avenida ao Entardecer</div>
+            <div class="stage-desc">Teias livres pela rua, toldos e bandidos!</div>
+            <div class="stage-stars" id="menu-stars-0">☆☆☆</div>
+          </button>
+          <button class="stage-card comic-btn" data-level="1">
+            <div class="stage-badge s2">FASE 2</div>
+            <div class="stage-title">Avenida Neon</div>
+            <div class="stage-desc">Viadutos altos, guindastes e voos de teia!</div>
+            <div class="stage-stars" id="menu-stars-1">☆☆☆</div>
+          </button>
+          <button class="stage-card comic-btn" data-level="2">
+            <div class="stage-badge s3">FASE 3 • CHEFÃO</div>
+            <div class="stage-title">Praça da Torre!</div>
+            <div class="stage-desc">Duelo aéreo de teias contra o Homem-Aranha!</div>
+            <div class="stage-stars" id="menu-stars-2">☆☆☆</div>
+          </button>
+        </div>
+
+        <div class="menu-actions">
+          <button id="btn-play-main" class="comic-btn primary-btn big-play-btn">
+            ▶ JOGAR AGORA!
+          </button>
+          <button id="btn-controls-help" class="comic-btn secondary-btn">
+            🎮 COMO JOGAR
+          </button>
+        </div>
+
+        <div class="visual-keys-menu" aria-label="Mapa Visual do Teclado">
+          <!-- Setas (T Invertido real do teclado!) -->
+          <div class="vk-group">
+            <div class="vk-arrows">
+              <div class="vk-row-center"><span class="vk-key vk-climb">▲</span></div>
+              <div class="vk-row">
+                <span class="vk-key">◀</span>
+                <span class="vk-key vk-climb">▼</span>
+                <span class="vk-key">▶</span>
+              </div>
+            </div>
+            <div class="vk-caption">🏃 Mover • 🕷️ Escalar</div>
+          </div>
+
+          <!-- Barra de Espaço Larga -->
+          <div class="vk-group">
+            <span class="vk-key vk-space">␣ ESPAÇO</span>
+            <div class="vk-caption">⬆️ Pular</div>
+          </div>
+
+          <!-- Tecla V (Teia nas Mãos para Prender!) -->
+          <div class="vk-group">
+            <span class="vk-key vk-webshot">V<small>🕸️</small></span>
+            <div class="vk-caption">🕸️ Prender</div>
+          </div>
+
+          <!-- Tecla B -->
+          <div class="vk-group">
+            <span class="vk-key vk-tendril">B</span>
+            <div class="vk-caption">🦑 Tentáculos</div>
+          </div>
+
+          <!-- Mini Teclado Numérico (formato real do Numpad!) -->
+          <div class="vk-group">
+            <div class="vk-numpad">
+              <span class="vk-key vk-num-zero vk-atk">0<small>💥</small></span>
+              <span class="vk-key vk-web">,<small>🕸️</small></span>
+              <span class="vk-key vk-num-enter vk-sup">↵<small>🌪️</small></span>
+            </div>
+            <div class="vk-caption">Numérico: 💥 • 🕸️ • 🌪️</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- How To Play Modal -->
+    <div id="help-overlay" class="overlay hidden">
+      <div class="modal-card comic-panel">
+        <h2 class="modal-title">🎮 COMO JOGAR</h2>
+        <div class="help-grid">
+          <div class="help-item">
+            <div class="help-icon">🏃</div>
+            <div>
+              <strong>Correr, Escalar Prédios e Pular</strong>
+              <p>Use <kbd>←</kbd> <kbd>→</kbd> para correr, <kbd>Espaço</kbd> para <strong>Pular / Pulo Duplo</strong> e aperte <kbd>↑</kbd> / <kbd>↓</kbd> em frente a qualquer prédio para <strong>escalar a parede igual ao Homem-Aranha</strong>!</p>
+            </div>
+          </div>
+          <div class="help-item">
+            <div class="help-icon">💥</div>
+            <div>
+              <strong>Lâmina Simbionte (<kbd>Num 0</kbd> ou <kbd>Z</kbd>) e Tempestade de Tentáculos (<kbd>B</kbd>)</strong>
+              <p>Aperte <kbd>Num 0</kbd> para golpear com a lâmina gigante, ou aperte <kbd>B</kbd> para disparar <strong>tentáculos simbiontes cobrindo a tela toda</strong> e acertando todos os inimigos por perto!</p>
+            </div>
+          </div>
+          <div class="help-item">
+            <div class="help-icon">🕸️</div>
+            <div>
+              <strong>Teias nas Mãos (<kbd>V</kbd> / <kbd>Num 1</kbd>) e Teia de Balanço (<kbd>Num ,</kbd> ou clique!)</strong>
+              <p>Aperte <kbd>V</kbd> (ou <kbd>Num 1</kbd> / clique no inimigo) para <strong>atirar teias pelas mãos</strong> e prender bandidos! No <strong>Mecha T-Rex</strong>, jogue até <strong>5 teias</strong> para enrolar dos pés até a cabeça — na 5ª teia ele fica <strong>imóvel por 5s e sem cuspir fogo</strong>! Para balançar pelo céu, segure <kbd>Num ,</kbd> ou clique no céu.</p>
+            </div>
+          </div>
+          <div class="help-item">
+            <div class="help-icon">🌪️</div>
+            <div>
+              <strong>Super Furacão (<kbd>Num Enter</kbd> ou <kbd>C</kbd>)</strong>
+              <p>Colete orbes vermelhos para encher a barra <strong>SUPER</strong>. Quando ficar pronta, aperte <kbd>Num Enter</kbd> para girar invencível e atrair tudo por perto! E pegue até <strong>3 🍓 Morangos</strong> seguidos para ir crescendo aos poucos até virar um <strong>KAIJU</strong> do tamanho dos prédios!</p>
+            </div>
+          </div>
+        </div>
+        <button id="btn-help-close" class="comic-btn primary-btn">ENTENDI! VAMOS LÁ!</button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-overlay" class="overlay hidden">
+      <div class="modal-card comic-panel compact-modal">
+        <h2 class="modal-title">⏸️ JOGO PAUSADO</h2>
+        <div class="modal-buttons-col">
+          <button id="btn-resume" class="comic-btn primary-btn">▶ CONTINUAR</button>
+          <button id="btn-restart-pause" class="comic-btn secondary-btn">🔄 RECOMEÇAR FASE</button>
+          <button id="btn-menu-pause" class="comic-btn neutral-btn">🏠 VOLTAR AO MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mecha T-Rex Defeated Choice Overlay -->
+    <div id="trex-choice-overlay" class="overlay hidden">
+      <div class="modal-card comic-panel trex-choice-modal">
+        <div class="comic-burst-tag">🤖 MECHA T-REX DERROTADO!</div>
+        <h2 class="modal-title">O QUE VOCÊ QUER FAZER?</h2>
+        <p class="result-message">Você venceu o gigante de 100 golpes! Escolha o destino do Mecha T-Rex:</p>
+        <div class="trex-choice-grid">
+          <button id="btn-trex-destroy" class="comic-btn choice-card destroy-choice">
+            <div class="choice-emoji">💥</div>
+            <div class="choice-title">DESTRUIR O T-REX!</div>
+            <div class="choice-desc">Explosão épica + 1.500 pontos, estrela e morango gigante!</div>
+            <div class="choice-key">APERTE <span class="vk-key vk-choice-num">1</span></div>
+          </button>
+          <button id="btn-trex-pilot" class="comic-btn choice-card pilot-choice">
+            <div class="choice-emoji">🦖🔥</div>
+            <div class="choice-title">ENTRAR E CONTROLAR!</div>
+            <div class="choice-desc">Entre na cabine, esmague tudo e cuspa bolas de fogo pela cidade!</div>
+            <div class="choice-key">APERTE <span class="vk-key vk-choice-num">2</span></div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage Clear / Victory / Try Again Overlay -->
+    <div id="result-overlay" class="overlay hidden">
+      <div class="modal-card comic-panel result-modal">
+        <div id="result-badge" class="comic-burst-tag">MANDOU BEM!</div>
+        <h2 id="result-title" class="modal-title">FASE COMPLETA!</h2>
+        <div id="result-stars" class="result-stars">★★★</div>
+        <p id="result-message" class="result-message">Você detonou nos telhados!</p>
+        <div class="result-stats">
+          <div class="stat-box">
+            <span>PONTOS</span>
+            <strong id="result-score">0</strong>
+          </div>
+          <div class="stat-box">
+            <span>BANDIDOS DERROTADOS</span>
+            <strong id="result-defeated">0</strong>
+          </div>
+        </div>
+        <div class="modal-buttons-row">
+          <button id="btn-result-next" class="comic-btn primary-btn">▶ PRÓXIMA FASE!</button>
+          <button id="btn-result-retry" class="comic-btn secondary-btn">🔄 JOGAR DE NOVO</button>
+          <button id="btn-result-menu" class="comic-btn neutral-btn">🏠 MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live In-Game Visual Keyboard Guide (PC — lights up as you press each real key!) -->
+    <div id="keycap-dock" class="keycap-dock hidden" aria-hidden="true">
+      <div class="dock-group">
+        <div class="vk-arrows vk-mini">
+          <div class="vk-row-center"><span class="vk-key vk-climb" data-vkey="up">▲</span></div>
+          <div class="vk-row">
+            <span class="vk-key" data-vkey="left">◀</span>
+            <span class="vk-key vk-climb" data-vkey="down">▼</span>
+            <span class="vk-key" data-vkey="right">▶</span>
+          </div>
+        </div>
+        <span class="dock-lbl">🏃 / 🕷️</span>
+      </div>
+
+      <div class="dock-group">
+        <span class="vk-key vk-space vk-mini-space" data-vkey="jump">␣ ESPAÇO</span>
+        <span class="dock-lbl">⬆️ Pular</span>
+      </div>
+
+      <div class="dock-group" id="dock-group-webshot">
+        <span class="vk-key vk-webshot" data-vkey="webShot">V<small>🕸️</small></span>
+        <span class="dock-lbl">🕸️ Prender</span>
+      </div>
+
+      <div class="dock-group">
+        <span class="vk-key vk-tendril" data-vkey="tendrilStorm">B</span>
+        <span class="dock-lbl" id="dock-lbl-b">🦑 Tentáculos</span>
+      </div>
+
+      <div class="dock-group">
+        <div class="vk-numpad vk-mini-numpad">
+          <span class="vk-key vk-num-zero vk-atk" data-vkey="attack">0<small id="dock-ico-0">💥</small></span>
+          <span class="vk-key vk-web" data-vkey="grapple">,<small id="dock-ico-comma">🕸️</small></span>
+          <span class="vk-key vk-num-enter vk-sup" id="dock-key-super" data-vkey="superPower">↵<small>🌪️</small></span>
+        </div>
+        <span class="dock-lbl" id="dock-lbl-num">Numérico: 💥 • 🕸️ • 🌪️</span>
+      </div>
+
+      <div class="dock-group hidden" id="dock-group-exit">
+        <span class="vk-key vk-exit" data-vkey="exitMecha">E</span>
+        <span class="dock-lbl">🚪 Sair</span>
+      </div>
+    </div>
+
+    <!-- Mobile / Tablet On-Screen Touch Controls -->
+    <div id="touch-controls" class="touch-controls hidden">
+      <div class="touch-pad-left">
+        <button class="touch-btn dir-btn" data-action="left" aria-label="Esquerda">◀</button>
+        <button class="touch-btn dir-btn" data-action="right" aria-label="Direita">▶</button>
+      </div>
+      <div class="touch-pad-right">
+        <button class="touch-btn super-touch-btn" id="touch-super" data-action="super" aria-label="Super">🌪️<span>SUPER</span></button>
+        <button class="touch-btn swing-touch-btn" id="touch-grapple" data-action="grapple" aria-label="Balançar">🕸️<span>TEIA</span></button>
+        <button class="touch-btn whip-touch-btn" data-action="attack" aria-label="Chicote">💥<span>GOLPE</span></button>
+        <button class="touch-btn jump-touch-btn" data-action="jump" aria-label="Pular">⬆️<span>PULO</span></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="audio.js?v=18"></script>
+  <script src="levels.js?v=18"></script>
+  <script src="renderer.js?v=18"></script>
+  <script src="game.js?v=18"></script>
+</body>
+</html>

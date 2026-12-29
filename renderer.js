@@ -1,0 +1,3496 @@
+(function () {
+  window.CarnageGame = window.CarnageGame || {};
+
+  const INK = '#12121a';
+
+  function roundRect(ctx, x, y, w, h, r) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.arcTo(x + w, y, x + w, y + h, radius);
+    ctx.arcTo(x + w, y + h, x, y + h, radius);
+    ctx.arcTo(x, y + h, x, y, radius);
+    ctx.arcTo(x, y, x + w, y, radius);
+    ctx.closePath();
+  }
+
+  function drawStarShape(ctx, cx, cy, spikes, outerR, innerR) {
+    let rot = (Math.PI / 2) * 3;
+    const step = Math.PI / spikes;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - outerR);
+    for (let i = 0; i < spikes; i++) {
+      ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+      rot += step;
+      ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+      rot += step;
+    }
+    ctx.closePath();
+  }
+
+  class Renderer {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.width = canvas.width;
+      this.height = canvas.height;
+      this.skylineSeed = this._buildSkyline();
+      this.sprites = this._loadCarnageSprites();
+    }
+
+    _loadCarnageSprites() {
+      const manifest = {
+        idle: 'assets/carnage-idle.png',
+        run1: 'assets/carnage-run1.png',
+        run2: 'assets/carnage-run2.png',
+        air: 'assets/carnage-air.png',
+        attack: 'assets/carnage-attack.png',
+        mechaTrex: 'assets/mecha-trex.png'
+      };
+      const out = {};
+      for (const [key, src] of Object.entries(manifest)) {
+        const img = new Image();
+        img.src = src;
+        out[key] = img;
+      }
+      return out;
+    }
+
+    _buildSkyline() {
+      const far = [];
+      let fx = -120;
+      let i = 0;
+      while (fx < 3600) {
+        const w = 130 + ((i * 53) % 115);
+        const h = 165 + ((i * 73) % 210);
+        far.push({ x: fx, w, h, spire: i % 4 === 0, tank: i % 5 === 2 });
+        fx += w + 12;
+        i++;
+      }
+      const mid = [];
+      let mx = -120;
+      i = 0;
+      while (mx < 4000) {
+        const w = 165 + ((i * 67) % 135);
+        const h = 125 + ((i * 61) % 165);
+        mid.push({ x: mx, w, h, windows: (i % 3) + 2, neon: i % 3 === 0 });
+        mx += w + 22;
+        i++;
+      }
+      const stars = [];
+      for (let s = 0; s < 55; s++) {
+        stars.push({
+          x: (s * 197) % 1280,
+          y: 22 + ((s * 83) % 310),
+          r: 1.4 + (s % 3) * 0.9,
+          phase: s * 0.7
+        });
+      }
+      return { far, mid, stars };
+    }
+
+    render(state) {
+      const ctx = this.ctx;
+      const W = this.width;
+      const H = this.height;
+      const theme = state.level ? state.level.theme : 'sunset';
+      const camX = state.camera.x;
+      const camY = state.camera.y;
+      const t = state.time;
+
+      ctx.save();
+
+      // Gentle camera shake
+      if (state.shakeTime > 0) {
+        const mag = state.shakeIntensity * (state.shakeTime / 0.25);
+        ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+      }
+
+      // 1. Background Sky & Parallax City
+      this._drawBackground(ctx, W, H, theme, camX, t);
+
+      // 2. World Layer (with dynamic camera zoom!)
+      const zoom = state.camera.zoom || 1;
+      const viewW = W / zoom;
+      ctx.save();
+      ctx.scale(zoom, zoom);
+      ctx.translate(-camX, -camY);
+
+      if (state.level) {
+        // City Streetfront Buildings, Shops, Streetlamps & Hydrants behind the avenue!
+        if (state.level.groundY) {
+          this._drawCityStreetBackdrop(ctx, state.level, camX, viewW, theme, t);
+        }
+
+        // Billboards behind gameplay
+        for (const b of state.level.billboards || []) {
+          this._drawBillboard(ctx, b, t);
+        }
+
+        // Static platforms, street & balconies
+        for (const p of state.level.platforms) {
+          if (p.x + p.w < camX - 140 || p.x > camX + viewW + 140) continue;
+          this._drawPlatform(ctx, p, theme, camX, viewW);
+        }
+
+        // Moving crane platforms
+        for (const mp of state.movingPlatforms) {
+          this._drawMovingPlatform(ctx, mp);
+        }
+
+        // Bouncy awnings
+        for (const aw of state.awnings) {
+          this._drawAwning(ctx, aw);
+        }
+
+        // Arena energy barriers during boss fight
+        if (state.bossActive && state.level.bossArena) {
+          this._drawArenaWalls(ctx, state.level.bossArena, t);
+        }
+
+        // Checkpoints
+        for (const cp of state.checkpoints) {
+          this._drawCheckpoint(ctx, cp, t);
+        }
+
+        // Finish Portal
+        if (state.level.goal) {
+          this._drawGoalPortal(ctx, state.level.goal, t);
+        }
+
+        // Grapple Hooks
+        for (const g of state.grapples) {
+          const isBest = state.nearestGrapple === g;
+          const isActive = state.player && state.player.grappleTarget === g;
+          this._drawGrapple(ctx, g, isBest, isActive, t);
+        }
+
+        // Crates
+        for (const cr of state.crates) {
+          if (!cr.broken) this._drawCrate(ctx, cr);
+        }
+
+        // Orbs
+        for (const orb of state.orbs) {
+          if (!orb.collected) this._drawOrb(ctx, orb, t);
+        }
+
+        // Hearts
+        for (const ht of state.hearts) {
+          if (!ht.collected) this._drawHeartPickup(ctx, ht, t);
+        }
+
+        // Giant Power-Up Strawberries!
+        for (const sb of state.strawberries || []) {
+          if (!sb.collected) this._drawStrawberryPickup(ctx, sb, t);
+        }
+
+        // Secret Stars
+        for (const st of state.stars) {
+          if (!st.collected) this._drawStarPickup(ctx, st, t);
+        }
+
+        // Enemies
+        for (const en of state.enemies) {
+          if (!en.dead) this._drawEnemy(ctx, en, t);
+        }
+
+        // Projectiles
+        for (const pr of state.projectiles) {
+          this._drawProjectile(ctx, pr, t);
+        }
+
+        // Boss (Spider-Man!)
+        if (state.boss && !state.boss.gone) {
+          this._drawSpiderBoss(ctx, state.boss, t);
+        }
+
+        // Active Symbiote Grapple Tendril
+        if (state.player && state.player.grappleTarget) {
+          this._drawSymbioteRope(ctx, state.player, state.player.grappleTarget, t);
+        }
+
+        // Rescue Tendril animation
+        if (state.player && state.player.rescueTimer > 0) {
+          this._drawRescueBeam(ctx, state.player, t);
+        }
+
+        // Player: Carnage!
+        if (state.player) {
+          if (state.player.tendrilTimer > 0) {
+            this._drawTendrilStorm(ctx, state.player, t);
+          }
+          this._drawCarnage(ctx, state.player, t);
+        }
+
+        // Epic Multi-Wave Mecha Explosions!
+        for (const exp of state.explosions || []) {
+          this._drawMegaExplosion(ctx, exp, t);
+        }
+
+        // Particles
+        for (const pt of state.particles) {
+          this._drawParticle(ctx, pt);
+        }
+
+        // Comic Popups ("POW!", "BOING!", "THWIP!")
+        for (const pop of state.popups) {
+          this._drawComicPopup(ctx, pop);
+        }
+      }
+
+      ctx.restore();
+
+      // Super Mode Screen Edge Aura
+      if (state.player && state.player.superTimer > 0) {
+        const pulse = 0.22 + Math.sin(t * 18) * 0.08;
+        const grad = ctx.createRadialGradient(W / 2, H / 2, W * 0.28, W / 2, H / 2, W * 0.65);
+        grad.addColorStop(0, 'rgba(255, 50, 70, 0)');
+        grad.addColorStop(1, `rgba(255, 210, 41, ${pulse})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      ctx.restore();
+    }
+
+    renderMenuScene(time) {
+      const ctx = this.ctx;
+      const W = this.width;
+      const H = this.height;
+      this._drawBackground(ctx, W, H, 'sunset', time * 26, time);
+
+      // Street-level Avenue & Steel Girder Pedestal on the Left
+      ctx.save();
+      this._drawPlatform(ctx, { x: 0, y: 605, w: W, h: 160, kind: 'street' }, 'sunset', 0, W);
+
+      // Dramatic Dark Crimson Symbiote Aura behind Showcase Carnage
+      const glow = ctx.createRadialGradient(255, 405, 30, 255, 405, 255);
+      glow.addColorStop(0, 'rgba(220, 18, 38, 0.48)');
+      glow.addColorStop(0.6, 'rgba(120, 8, 20, 0.2)');
+      glow.addColorStop(1, 'rgba(120, 8, 20, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 90, 560, 530);
+
+      // Ground contact shadow
+      ctx.fillStyle = 'rgba(8, 8, 16, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(250, 610, 145, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // HUGE Visceral Illustrated Carnage Showcase on Left!
+      const heroSprite = this.sprites && this.sprites.idle;
+      if (heroSprite && heroSprite.complete && heroSprite.naturalWidth > 0) {
+        const breatheY = 1 + Math.sin(time * 3.2) * 0.018;
+        const breatheX = 1 - Math.sin(time * 3.2) * 0.012;
+        const drawH = 445;
+        const drawW = drawH * (heroSprite.naturalWidth / heroSprite.naturalHeight);
+        ctx.save();
+        ctx.translate(258, 614);
+        ctx.scale(breatheX, breatheY);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(heroSprite, -drawW * 0.5, -drawH, drawW, drawH);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    _drawBackground(ctx, W, H, theme, camX, t) {
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      if (theme === 'sunset') {
+        sky.addColorStop(0, '#2a225c');
+        sky.addColorStop(0.45, '#c44569');
+        sky.addColorStop(0.82, '#ff8e53');
+        sky.addColorStop(1, '#ffd26f');
+      } else if (theme === 'neon') {
+        sky.addColorStop(0, '#0f0c29');
+        sky.addColorStop(0.5, '#302b63');
+        sky.addColorStop(0.85, '#6a1b9a');
+        sky.addColorStop(1, '#ff4ecd');
+      } else {
+        sky.addColorStop(0, '#080b1f');
+        sky.addColorStop(0.55, '#15204a');
+        sky.addColorStop(1, '#2d3b75');
+      }
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      // Twinkling stars in neon & night
+      if (theme !== 'sunset') {
+        for (const s of this.skylineSeed.stars) {
+          const alpha = 0.45 + 0.55 * Math.sin(t * 2.5 + s.phase);
+          ctx.fillStyle = `rgba(255, 250, 210, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Celestial Body (Sun or Moon)
+      const cx = theme === 'sunset' ? 980 : 1020;
+      const cy = theme === 'sunset' ? 185 : 135;
+      const rad = theme === 'sunset' ? 86 : 64;
+      ctx.save();
+      ctx.fillStyle = theme === 'sunset' ? 'rgba(255, 232, 130, 0.22)' : 'rgba(180, 225, 255, 0.16)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad * 1.48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = theme === 'sunset' ? '#ffe066' : '#f7f9ff';
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = theme === 'sunset' ? '#ff9f1c' : '#c9d9ff';
+      ctx.stroke();
+      ctx.restore();
+
+      // Sweeping Searchlights (neon / night)
+      if (theme !== 'sunset') {
+        ctx.save();
+        for (let i = 0; i < 3; i++) {
+          const baseX = 240 + i * 420;
+          const angle = -Math.PI / 2 + Math.sin(t * (0.7 + i * 0.2) + i * 2) * 0.42;
+          ctx.fillStyle = theme === 'neon'
+            ? (i % 2 === 0 ? 'rgba(33, 212, 253, 0.08)' : 'rgba(255, 78, 205, 0.08)')
+            : 'rgba(255, 240, 170, 0.08)';
+          ctx.beginPath();
+          ctx.moveTo(baseX, H);
+          ctx.lineTo(baseX + Math.cos(angle - 0.09) * 900, H + Math.sin(angle - 0.09) * 900);
+          ctx.lineTo(baseX + Math.cos(angle + 0.09) * 900, H + Math.sin(angle + 0.09) * 900);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Stylized Comic Clouds
+      ctx.save();
+      const cloudColor = theme === 'sunset' ? 'rgba(255, 245, 225, 0.65)' : 'rgba(160, 175, 235, 0.18)';
+      ctx.fillStyle = cloudColor;
+      for (let i = 0; i < 6; i++) {
+        const cloudX = ((i * 290 - camX * 0.08 + t * 8) % (W + 260) + (W + 260)) % (W + 260) - 130;
+        const cloudY = 82 + (i % 3) * 58;
+        ctx.beginPath();
+        ctx.arc(cloudX, cloudY, 26, 0, Math.PI * 2);
+        ctx.arc(cloudX + 26, cloudY - 10, 32, 0, Math.PI * 2);
+        ctx.arc(cloudX + 58, cloudY, 24, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Far Parallax Skyline
+      const farOffset = -(camX * 0.14) % 1600;
+      ctx.fillStyle = theme === 'sunset' ? '#3a2b5e' : theme === 'neon' ? '#1c1545' : '#0f1633';
+      for (const b of this.skylineSeed.far) {
+        const x = b.x + farOffset;
+        if (x + b.w < -100 || x > W + 100) continue;
+        const y = H - b.h - 45;
+        ctx.fillRect(x, y, b.w, b.h + 80);
+        if (b.spire) {
+          ctx.fillRect(x + b.w * 0.45, y - 34, 6, 34);
+        }
+      }
+
+      // Mid Parallax Skyline with glowing lit windows
+      const midOffset = -(camX * 0.3) % 1800;
+      const midCol = theme === 'sunset' ? '#2c244f' : theme === 'neon' ? '#191b47' : '#131d42';
+      const winCol = theme === 'sunset' ? 'rgba(255, 224, 115, 0.65)' : theme === 'neon' ? 'rgba(33, 212, 253, 0.55)' : 'rgba(255, 235, 140, 0.58)';
+      for (const b of this.skylineSeed.mid) {
+        const x = b.x + midOffset;
+        if (x + b.w < -120 || x > W + 120) continue;
+        const y = H - b.h;
+        ctx.fillStyle = midCol;
+        ctx.fillRect(x, y, b.w, b.h + 40);
+        ctx.strokeStyle = 'rgba(10, 10, 22, 0.5)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, b.w, b.h + 40);
+
+        // Windows
+        ctx.fillStyle = winCol;
+        const cols = Math.max(2, Math.floor((b.w - 18) / 22));
+        for (let r = 0; r < 5; r++) {
+          for (let c = 0; c < cols; c++) {
+            if ((r + c + Math.floor(b.x)) % 3 === 0) continue;
+            ctx.fillRect(x + 12 + c * 22, y + 16 + r * 26, 11, 14);
+          }
+        }
+      }
+    }
+
+    _drawBillboard(ctx, b, t) {
+      ctx.save();
+      // Support poles
+      ctx.fillStyle = '#2d3247';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+      ctx.fillRect(b.x + 28, b.y + b.h, 12, 160);
+      ctx.strokeRect(b.x + 28, b.y + b.h, 12, 160);
+      ctx.fillRect(b.x + b.w - 40, b.y + b.h, 12, 160);
+      ctx.strokeRect(b.x + b.w - 40, b.y + b.h, 12, 160);
+
+      // Comic Board
+      roundRect(ctx, b.x, b.y, b.w, b.h, 12);
+      ctx.fillStyle = '#fffdf2';
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      // Top red header bar
+      roundRect(ctx, b.x + 6, b.y + 6, b.w - 12, 24, 6);
+      ctx.fillStyle = '#e6192e';
+      ctx.fill();
+
+      ctx.fillStyle = '#ffd229';
+      ctx.font = '900 13px "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(b.title, b.x + b.w / 2, b.y + 23);
+
+      ctx.fillStyle = INK;
+      ctx.font = '900 13px "Trebuchet MS", sans-serif';
+      ctx.fillText(b.text, b.x + b.w / 2, b.y + 56);
+
+      // Twinkling corner bulb
+      const glow = 0.55 + Math.sin(t * 6) * 0.45;
+      ctx.fillStyle = `rgba(255, 210, 41, ${glow})`;
+      ctx.beginPath();
+      ctx.arc(b.x + 16, b.y + 18, 4.5, 0, Math.PI * 2);
+      ctx.arc(b.x + b.w - 16, b.y + 18, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawCityStreetBackdrop(ctx, level, camX, viewW, theme, t) {
+      const groundY = level.groundY || 580;
+      const seedOff = level.citySeed || 0;
+      const blockPitch = 520;
+      const startBlock = Math.max(0, Math.floor((camX - blockPitch) / blockPitch));
+      const endBlock = level.infinite
+        ? Math.ceil((camX + viewW + blockPitch) / blockPitch)
+        : Math.min(Math.ceil(level.width / blockPitch) + 1, Math.ceil((camX + viewW + blockPitch) / blockPitch));
+
+      const palettes = {
+        sunset: ['#493d66', '#5c415d', '#3b4a6b', '#634752', '#44546a', '#523b61'],
+        neon: ['#23214a', '#2d1e54', '#1d2f52', '#3a1f5c', '#20314d', '#2b1b47'],
+        night: ['#1a213d', '#222747', '#182842', '#262342', '#1c2a40', '#162038']
+      };
+      const shopSigns = ['PIZZA', 'HQs', 'ARCADE', 'BURGER', 'CAFÉ', 'NEON', 'HERÓIS', 'CINE', 'TOYS', 'DONUTS', 'TECH', 'GYM'];
+      const shopColors = ['#ff7b1c', '#e6192e', '#21d4fd', '#ffd229', '#9b5de5', '#00d4aa'];
+      const colors = palettes[theme] || palettes.sunset;
+
+      ctx.save();
+      for (let i = startBlock; i <= endBlock; i++) {
+        const h = Math.abs((i * 2654435761 + seedOff * 1597334677) >>> 0);
+        const bx = i * blockPitch;
+        const bw = 486;
+        const bh = 440 + (h % 230);
+        const by = groundY - bh;
+
+        // Wide Monumental City Building Facade!
+        ctx.fillStyle = colors[h % colors.length];
+        ctx.fillRect(bx, by, bw, bh);
+
+        // Subtle side lighting & depth shadow
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.fillRect(bx + 4, by + 16, 26, bh - 16);
+        ctx.fillStyle = 'rgba(8, 10, 22, 0.24)';
+        ctx.fillRect(bx + bw - 34, by, 34, bh);
+
+        // Solid Walkable Rooftop Parapet Ledge!
+        ctx.strokeStyle = 'rgba(12, 12, 22, 0.8)';
+        ctx.lineWidth = 3.5;
+        ctx.strokeRect(bx, by + 16, bw, bh - 16);
+        roundRect(ctx, bx - 6, by, bw + 12, 18, 5);
+        ctx.fillStyle = theme === 'sunset' ? '#7b6d96' : (theme === 'neon' ? '#49427d' : '#3a4673');
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.fillRect(bx - 3, by + 2, bw + 6, 5);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+
+        // Wide Lit Apartment Windows Grid (7 columns across wide NYC building!)
+        const cols = 7;
+        const rows = Math.floor((bh - 150) / 60);
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const seed = (h + r * 7 + c * 11) % 7;
+            const wx = bx + 32 + c * 62;
+            const wy = by + 36 + r * 60;
+            ctx.fillStyle = seed < 4
+              ? (theme === 'neon' && seed === 1 ? 'rgba(33, 212, 253, 0.52)' : 'rgba(255, 232, 138, 0.56)')
+              : 'rgba(12, 16, 34, 0.42)';
+            roundRect(ctx, wx, wy, 34, 38, 5);
+            ctx.fill();
+            ctx.lineWidth = 2.2;
+            ctx.strokeStyle = 'rgba(14, 14, 24, 0.65)';
+            ctx.stroke();
+          }
+        }
+
+        // Grand Wide Ground-Floor Double Storefront!
+        const shopY = groundY - 108;
+        const accent = shopColors[(h >>> 3) % shopColors.length];
+        ctx.fillStyle = 'rgba(18, 22, 38, 0.58)';
+        ctx.fillRect(bx + 18, shopY, bw - 36, 108);
+        ctx.strokeStyle = 'rgba(12, 12, 22, 0.78)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(bx + 18, shopY, bw - 36, 108);
+
+        // Left Wide Display Window
+        ctx.fillStyle = theme === 'sunset' ? 'rgba(255, 234, 170, 0.45)' : 'rgba(120, 230, 255, 0.34)';
+        roundRect(ctx, bx + 34, shopY + 38, 152, 56, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Center Double Entrance Doors
+        ctx.fillStyle = 'rgba(30, 35, 58, 0.85)';
+        roundRect(ctx, bx + 206, shopY + 32, 74, 76, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(bx + 243, shopY + 32);
+        ctx.lineTo(bx + 243, shopY + 108);
+        ctx.stroke();
+
+        // Right Wide Display Window
+        ctx.fillStyle = theme === 'sunset' ? 'rgba(255, 234, 170, 0.45)' : 'rgba(120, 230, 255, 0.34)';
+        roundRect(ctx, bx + 300, shopY + 38, 152, 56, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Bold Storefront Signboard spanning center
+        roundRect(ctx, bx + 148, shopY + 8, 190, 24, 6);
+        ctx.fillStyle = accent;
+        ctx.fill();
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        ctx.fillStyle = accent === '#ffd229' || accent === '#21d4fd' || accent === '#00d4aa' ? INK : '#ffffff';
+        ctx.font = '900 13px "Trebuchet MS", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(shopSigns[(h >>> 5) % shopSigns.length], bx + 243, shopY + 25);
+
+        // Occasional Cute Parked Yellow NYC Taxi along the wide sidewalk!
+        if (i > 0 && (h % 3 === 0)) {
+          const tx = bx + 60;
+          const ty = groundY - 40;
+          // Car body
+          roundRect(ctx, tx, ty + 12, 114, 24, 7);
+          ctx.fillStyle = '#ffd229';
+          ctx.fill();
+          ctx.lineWidth = 2.8;
+          ctx.strokeStyle = INK;
+          ctx.stroke();
+          // Cabin
+          roundRect(ctx, tx + 22, ty - 3, 66, 19, 7);
+          ctx.fillStyle = '#ffd229';
+          ctx.fill();
+          ctx.stroke();
+          // Windows
+          ctx.fillStyle = '#7ad7f0';
+          ctx.fillRect(tx + 29, ty + 1, 24, 12);
+          ctx.fillRect(tx + 57, ty + 1, 24, 12);
+          // Checker stripe
+          ctx.fillStyle = INK;
+          for (let k = 0; k < 6; k++) {
+            ctx.fillRect(tx + 14 + k * 15, ty + 22, 8, 4);
+          }
+          // Wheels
+          ctx.fillStyle = '#1d202e';
+          ctx.beginPath();
+          ctx.arc(tx + 26, ty + 36, 11, 0, Math.PI * 2);
+          ctx.arc(tx + 88, ty + 36, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      // Street Props along the Sidewalk Curb: Vintage Streetlamps & Red Fire Hydrants!
+      const lampStart = Math.max(0, Math.floor((camX - 180) / 360));
+      const lampEnd = Math.ceil((camX + viewW + 180) / 360);
+      for (let i = lampStart; i <= lampEnd; i++) {
+        const lx = i * 360 + 90;
+        if (lx < 40 || (!level.infinite && lx > level.width - 60)) continue;
+
+        // Lamp Pole
+        ctx.fillStyle = '#24293b';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(lx - 4, groundY - 122, 8, 122);
+        ctx.strokeRect(lx - 4, groundY - 122, 8, 122);
+        // Lamp arm & glowing globe
+        ctx.beginPath();
+        ctx.moveTo(lx, groundY - 120);
+        ctx.quadraticCurveTo(lx + 14, groundY - 134, lx + 26, groundY - 118);
+        ctx.stroke();
+
+        // Soft glow halo
+        const halo = ctx.createRadialGradient(lx + 26, groundY - 114, 3, lx + 26, groundY - 114, 38);
+        halo.addColorStop(0, theme === 'neon' ? 'rgba(33, 212, 253, 0.45)' : 'rgba(255, 232, 130, 0.48)');
+        halo.addColorStop(1, 'rgba(255, 232, 130, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(lx + 26, groundY - 114, 38, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fff5b8';
+        ctx.beginPath();
+        ctx.arc(lx + 26, groundY - 114, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+
+        // Classic Red Fire Hydrant every other lamp!
+        if (i % 2 === 0) {
+          const hx = lx + 145;
+          roundRect(ctx, hx - 8, groundY - 28, 16, 28, 5);
+          ctx.fillStyle = '#e6192e';
+          ctx.fill();
+          ctx.lineWidth = 2.4;
+          ctx.strokeStyle = INK;
+          ctx.stroke();
+          // Hydrant dome & side nozzles
+          ctx.beginPath();
+          ctx.arc(hx, groundY - 28, 8, Math.PI, 0);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillRect(hx - 12, groundY - 20, 24, 5);
+          ctx.strokeRect(hx - 12, groundY - 20, 24, 5);
+        }
+      }
+      ctx.restore();
+    }
+
+    _drawPlatform(ctx, p, theme, camX = 0, viewW = 1280) {
+      ctx.save();
+      if (p.kind === 'street') {
+        const sx = p.infinite ? Math.floor(camX - 160) : Math.max(p.x, Math.floor(camX - 160));
+        const ex = p.infinite ? Math.ceil(camX + viewW + 160) : Math.min(p.x + p.w, Math.ceil(camX + viewW + 160));
+        const sw = Math.max(0, ex - sx);
+
+        // 1. Concrete Sidewalk & Curb
+        ctx.fillStyle = '#a7b0c2';
+        ctx.fillRect(sx, p.y, sw, 22);
+        ctx.fillStyle = '#c5cddb';
+        ctx.fillRect(sx, p.y, sw, 7);
+
+        // Sidewalk joints
+        ctx.strokeStyle = 'rgba(18, 18, 26, 0.35)';
+        ctx.lineWidth = 2;
+        const jStart = Math.floor(sx / 80) * 80;
+        for (let x = jStart; x <= ex; x += 80) {
+          ctx.beginPath();
+          ctx.moveTo(x, p.y);
+          ctx.lineTo(x - 6, p.y + 22);
+          ctx.stroke();
+        }
+
+        // Bold Comic Curb Line
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(sx, p.y);
+        ctx.lineTo(ex, p.y);
+        ctx.moveTo(sx, p.y + 22);
+        ctx.lineTo(ex, p.y + 22);
+        ctx.stroke();
+
+        // 2. Dark City Asphalt Avenue
+        ctx.fillStyle = theme === 'night' ? '#222636' : '#2d3142';
+        ctx.fillRect(sx, p.y + 22, sw, p.h - 22);
+
+        // Subtle asphalt gutter shadow
+        ctx.fillStyle = 'rgba(10, 10, 18, 0.35)';
+        ctx.fillRect(sx, p.y + 22, sw, 9);
+
+        // Bold Comic Yellow Dashed Road Stripes!
+        const dashStart = Math.floor(sx / 120) * 120;
+        ctx.fillStyle = '#ffd229';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        for (let x = dashStart; x <= ex; x += 120) {
+          roundRect(ctx, x, p.y + 58, 66, 12, 4);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // White Crosswalk Zebra Stripes every 900px
+        const cwStart = Math.floor(sx / 900) * 900;
+        ctx.fillStyle = 'rgba(255, 253, 245, 0.78)';
+        for (let x = cwStart; x <= ex; x += 900) {
+          if (x < 300) continue;
+          for (let stripe = 0; stripe < 4; stripe++) {
+            ctx.fillRect(x, p.y + 30 + stripe * 19, 44, 11);
+          }
+        }
+
+        ctx.restore();
+        return;
+      }
+
+      if (p.kind === 'ledge') {
+        // Steel comic scaffolding ledge
+        roundRect(ctx, p.x, p.y, p.w, p.h, 7);
+        ctx.fillStyle = '#ffd229';
+        ctx.fill();
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+
+        // Hazard diagonal stripes
+        ctx.save();
+        ctx.beginPath();
+        roundRect(ctx, p.x + 2, p.y + 2, p.w - 4, p.h - 4, 5);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(18, 18, 26, 0.16)';
+        for (let sx = p.x - 20; sx < p.x + p.w + 20; sx += 24) {
+          ctx.beginPath();
+          ctx.moveTo(sx, p.y);
+          ctx.lineTo(sx + 10, p.y);
+          ctx.lineTo(sx - 2, p.y + p.h);
+          ctx.lineTo(sx - 12, p.y + p.h);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
+
+      // Building Body
+      ctx.fillStyle = p.color || '#3c496b';
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+
+      // Subtle side highlight
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.fillRect(p.x + 4, p.y + 18, 18, p.h - 18);
+
+      // Comic Lit Windows Grid
+      const winW = 24;
+      const winH = 30;
+      const gapX = 44;
+      const gapY = 48;
+      const cols = Math.floor((p.w - 32) / gapX);
+      const rows = Math.min(6, Math.floor((p.h - 40) / gapY));
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const seed = Math.abs(Math.floor(p.x / 17) + r * 7 + c * 13);
+          const lit = seed % 5 !== 0;
+          const wx = p.x + 22 + c * gapX;
+          const wy = p.y + 34 + r * gapY;
+          ctx.fillStyle = lit
+            ? (theme === 'neon' && seed % 3 === 0 ? '#21d4fd' : '#ffe680')
+            : 'rgba(15, 18, 35, 0.45)';
+          roundRect(ctx, wx, wy, winW, winH, 4);
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = INK;
+          ctx.stroke();
+        }
+      }
+
+      // Colorful Rooftop Parapet
+      roundRect(ctx, p.x - 5, p.y - 2, p.w + 10, 20, 6);
+      ctx.fillStyle = p.roof || '#ff7b1c';
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      // Building Outline
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = INK;
+      ctx.strokeRect(p.x, p.y + 16, p.w, p.h - 16);
+      ctx.restore();
+    }
+
+    _drawMovingPlatform(ctx, mp) {
+      ctx.save();
+      // Hanging crane cables
+      ctx.strokeStyle = '#d4dae8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(mp.x + 20, mp.y);
+      ctx.lineTo(mp.x + 20, mp.y - 340);
+      ctx.moveTo(mp.x + mp.w - 20, mp.y);
+      ctx.lineTo(mp.x + mp.w - 20, mp.y - 340);
+      ctx.stroke();
+
+      // Neon Crane Beam
+      roundRect(ctx, mp.x, mp.y, mp.w, mp.h, 8);
+      ctx.fillStyle = '#21d4fd';
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      // Center yellow stripe
+      ctx.fillStyle = '#ffd229';
+      ctx.fillRect(mp.x + 12, mp.y + 7, mp.w - 24, 10);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mp.x + 12, mp.y + 7, mp.w - 24, 10);
+      ctx.restore();
+    }
+
+    _drawAwning(ctx, aw) {
+      ctx.save();
+      const bounce = aw.bounceAnim || 0;
+      const squishY = Math.sin(bounce * Math.PI) * 10;
+      const y = aw.y + squishY * 0.45;
+      const h = 20 - squishY * 0.35;
+
+      // Support legs
+      ctx.fillStyle = '#2e334a';
+      ctx.fillRect(aw.x + 10, aw.y + 12, 8, 12);
+      ctx.fillRect(aw.x + aw.w - 18, aw.y + 12, 8, 12);
+
+      // Striped Bouncy Pad
+      roundRect(ctx, aw.x, y, aw.w, Math.max(12, h), 9);
+      ctx.fillStyle = '#e6192e';
+      ctx.fill();
+
+      // White & yellow stripes
+      ctx.save();
+      roundRect(ctx, aw.x, y, aw.w, Math.max(12, h), 9);
+      ctx.clip();
+      const stripeW = 18;
+      for (let i = 0; i < Math.ceil(aw.w / stripeW); i++) {
+        if (i % 2 === 1) {
+          ctx.fillStyle = '#fffdf5';
+          ctx.fillRect(aw.x + i * stripeW, y, stripeW, h);
+        }
+      }
+      ctx.restore();
+
+      roundRect(ctx, aw.x, y, aw.w, Math.max(12, h), 9);
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      // Cute Up-Arrow Indicator
+      ctx.fillStyle = '#ffd229';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      const cx = aw.x + aw.w / 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, y - 10);
+      ctx.lineTo(cx + 8, y - 1);
+      ctx.lineTo(cx - 8, y - 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    _drawGrapple(ctx, g, isBest, isActive, t) {
+      ctx.save();
+      const pulse = 1 + Math.sin(t * 7) * 0.14;
+
+      // Outer target aura if in range
+      if (isBest || isActive) {
+        ctx.strokeStyle = isActive ? '#e6192e' : '#ffd229';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, 28 * pulse, t * 2, t * 2 + Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Floating prompt pill
+        if (!isActive) {
+          roundRect(ctx, g.x - 34, g.y - 54, 68, 22, 8);
+          ctx.fillStyle = '#ffd229';
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = INK;
+          ctx.stroke();
+          ctx.fillStyle = INK;
+          ctx.font = '900 12px "Trebuchet MS", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('[X] TEIA', g.x, g.y - 39);
+        }
+      }
+
+      // Anchor Ring
+      ctx.fillStyle = isActive ? '#e6192e' : (isBest ? '#ffd229' : '#21d4fd');
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      // Inner shiny core
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawCheckpoint(ctx, cp, t) {
+      ctx.save();
+      // Pole
+      ctx.fillStyle = '#d9e0f0';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+      ctx.fillRect(cp.x - 4, cp.y - 78, 8, 78);
+      ctx.strokeRect(cp.x - 4, cp.y - 78, 8, 78);
+
+      // Waving Flag
+      const wave = Math.sin(t * 7) * 5;
+      ctx.beginPath();
+      ctx.moveTo(cp.x + 4, cp.y - 74);
+      ctx.quadraticCurveTo(cp.x + 28, cp.y - 78 + wave, cp.x + 52, cp.y - 62 - wave * 0.5);
+      ctx.lineTo(cp.x + 4, cp.y - 44);
+      ctx.closePath();
+      ctx.fillStyle = cp.active ? '#e6192e' : '#6c7a9c';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      // Emblem on flag
+      ctx.fillStyle = cp.active ? '#ffd229' : '#cfd6e6';
+      ctx.beginPath();
+      ctx.arc(cp.x + 22, cp.y - 59, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pole finial orb
+      ctx.fillStyle = cp.active ? '#ffd229' : '#9aa6c4';
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y - 82, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    _drawGoalPortal(ctx, goal, t) {
+      ctx.save();
+      const cx = goal.x;
+      const cy = goal.y - 58;
+
+      // Outer golden swirling halo
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(t * 2.2);
+      drawStarShape(ctx, 0, 0, 10, 56, 38);
+      ctx.fillStyle = '#ffd229';
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.restore();
+
+      // Inner portal spiral
+      const grad = ctx.createRadialGradient(cx, cy, 5, cx, cy, 38);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.5, '#ff4d6d');
+      grad.addColorStop(1, '#8e2de2');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      // Floating "CHEGADA!" sign
+      const bob = Math.sin(t * 4.5) * 5;
+      roundRect(ctx, cx - 56, cy - 86 + bob, 112, 26, 10);
+      ctx.fillStyle = '#ffd229';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.fillStyle = INK;
+      ctx.font = '900 14px "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('★ CHEGADA! ★', cx, cy - 68 + bob);
+      ctx.restore();
+    }
+
+    _drawArenaWalls(ctx, arena, t) {
+      ctx.save();
+      const alpha = 0.35 + Math.sin(t * 8) * 0.12;
+      ctx.fillStyle = `rgba(33, 212, 253, ${alpha})`;
+      ctx.fillRect(arena.leftWall - 12, 60, 12, 520);
+      ctx.fillRect(arena.rightWall, 60, 12, 520);
+      ctx.strokeStyle = '#21d4fd';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(arena.leftWall - 12, 60, 12, 520);
+      ctx.strokeRect(arena.rightWall, 60, 12, 520);
+      ctx.restore();
+    }
+
+    _drawCrate(ctx, cr) {
+      ctx.save();
+      roundRect(ctx, cr.x, cr.y, cr.w, cr.h, 6);
+      ctx.fillStyle = '#f4a261';
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      // Cross brace
+      ctx.strokeStyle = '#9c5221';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cr.x + 7, cr.y + 7);
+      ctx.lineTo(cr.x + cr.w - 7, cr.y + cr.h - 7);
+      ctx.moveTo(cr.x + cr.w - 7, cr.y + 7);
+      ctx.lineTo(cr.x + 7, cr.y + cr.h - 7);
+      ctx.stroke();
+
+      // Question star mark
+      ctx.fillStyle = '#ffd229';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.font = '900 20px "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('?', cr.x + cr.w / 2, cr.y + cr.h / 2 + 7);
+      ctx.restore();
+    }
+
+    _drawOrb(ctx, orb, t) {
+      const bob = Math.sin(t * 5 + orb.x * 0.04) * 5;
+      const y = orb.y + bob;
+      ctx.save();
+      ctx.fillStyle = 'rgba(230, 25, 46, 0.25)';
+      ctx.beginPath();
+      ctx.arc(orb.x, y, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ff2a44';
+      ctx.beginPath();
+      ctx.arc(orb.x, y, 10.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      // Gloss shine
+      ctx.fillStyle = '#fff5f5';
+      ctx.beginPath();
+      ctx.arc(orb.x - 3.5, y - 3.5, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawHeartPickup(ctx, ht, t) {
+      const bob = Math.sin(t * 4.5 + ht.x) * 6;
+      const x = ht.x;
+      const y = ht.y + bob;
+      ctx.save();
+      ctx.translate(x, y);
+      const s = 1 + Math.sin(t * 6) * 0.08;
+      ctx.scale(s, s);
+      ctx.fillStyle = '#ff3864';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 12);
+      ctx.bezierCurveTo(-18, 0, -16, -15, -6, -15);
+      ctx.bezierCurveTo(-1, -15, 0, -9, 0, -9);
+      ctx.bezierCurveTo(0, -9, 1, -15, 6, -15);
+      ctx.bezierCurveTo(16, -15, 18, 0, 0, 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-5, -7, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawStrawberryPickup(ctx, sb, t) {
+      const bob = Math.sin(t * 4.8 + sb.x * 0.03) * 6;
+      const pulse = 1 + Math.sin(t * 6.5) * 0.08;
+      ctx.save();
+      ctx.translate(sb.x, sb.y + bob);
+      ctx.scale(pulse, pulse);
+
+      // Juicy glowing aura behind the giant power-up strawberry!
+      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 32);
+      aura.addColorStop(0, 'rgba(255, 60, 95, 0.48)');
+      aura.addColorStop(1, 'rgba(255, 60, 95, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 32, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Plump Comic Strawberry Body
+      ctx.fillStyle = '#ff1f42';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(0, 20);
+      ctx.bezierCurveTo(-18, 12, -20, -10, -9, -15);
+      ctx.quadraticCurveTo(0, -18, 9, -15);
+      ctx.bezierCurveTo(20, -10, 18, 12, 0, 20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Glossy highlight
+      ctx.fillStyle = 'rgba(255, 190, 205, 0.58)';
+      ctx.beginPath();
+      ctx.ellipse(-7, -3, 3.5, 7, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cute golden-yellow strawberry seeds
+      ctx.fillStyle = '#ffe066';
+      const seeds = [
+        [-7, -6], [0, -5], [7, -6],
+        [-9, 3], [-2, 4], [5, 3], [10, 2],
+        [-4, 11], [3, 11], [0, 16]
+      ];
+      for (const [sx, sy] of seeds) {
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, 1.7, 2.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Fresh Green Leafy Crown + Stem
+      ctx.fillStyle = '#2ec44d';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(-14, -18);
+      ctx.lineTo(-7, -10);
+      ctx.lineTo(0, -12);
+      ctx.lineTo(7, -10);
+      ctx.lineTo(14, -18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Little Stem
+      ctx.strokeStyle = '#1b7a32';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -15);
+      ctx.quadraticCurveTo(2, -23, 5, -24);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    _drawStarPickup(ctx, st, t) {
+      const bob = Math.sin(t * 4 + st.x * 0.02) * 7;
+      ctx.save();
+      ctx.translate(st.x, st.y + bob);
+      ctx.rotate(Math.sin(t * 3) * 0.22);
+
+      // Glow
+      ctx.fillStyle = 'rgba(255, 210, 41, 0.3)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawStarShape(ctx, 0, 0, 5, 20, 9.5);
+      ctx.fillStyle = '#ffd229';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      // Sparkle center
+      ctx.fillStyle = '#fff9d6';
+      ctx.beginPath();
+      ctx.arc(-4, -4, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawSymbioteRope(ctx, p, target, t) {
+      // Connect seamlessly right from Carnage's raised clawed hand (scales cleanly in Giant Mode!)
+      const gs = p.giantScale || 1;
+      const sx = p.x + p.w / 2 + p.facing * 44 * gs;
+      const sy = p.y + p.h - 102 * gs;
+      ctx.save();
+      // Main thick glossy obsidian-black + crimson braided symbiote tendril
+      ctx.strokeStyle = '#09090f';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(target.x, target.y);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#d41224';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(target.x, target.y);
+      ctx.stroke();
+
+      // Twisting black organic veins wrapping the tendril
+      ctx.strokeStyle = '#0e0e16';
+      ctx.lineWidth = 2.6;
+      const dx = target.x - sx;
+      const dy = target.y - sy;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = -dy / dist;
+      const ny = dx / dist;
+      ctx.beginPath();
+      const steps = 14;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const amp = Math.sin(u * Math.PI) * 5.5 * Math.sin(u * 18 + t * 14);
+        const px = sx + dx * u + nx * amp;
+        const py = sy + dy * u + ny * amp;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // Iconic Symbiote Web-Splat Anchored onto the City Building!
+      ctx.translate(target.x, target.y);
+      ctx.fillStyle = '#0c0c14';
+      ctx.strokeStyle = '#050508';
+      ctx.lineWidth = 2;
+      drawStarShape(ctx, 0, 0, 7, 17, 7.5);
+      ctx.fill();
+      ctx.stroke();
+
+      drawStarShape(ctx, 0, 0, 6, 10, 4.5);
+      ctx.fillStyle = '#e6192e';
+      ctx.fill();
+
+      ctx.fillStyle = '#ff6b7a';
+      ctx.beginPath();
+      ctx.arc(-2, -2, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawRescueBeam(ctx, p, t) {
+      ctx.save();
+      const cx = p.x + p.w / 2;
+      const cy = p.y + 12;
+      ctx.strokeStyle = '#0c0c12';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.quadraticCurveTo(cx + Math.sin(t * 25) * 18, cy - 90, cx, cy - 220);
+      ctx.stroke();
+      ctx.strokeStyle = '#d91426';
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Sculpted muscular anatomical segment with organic black symbiote webbing
+    _drawSymbioteLimb(ctx, x1, y1, x2, y2, r1, r2, isBack = false) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+      const mx = (x1 + x2) * 0.5;
+      const my = (y1 + y2) * 0.5;
+      const midR = (r1 + r2) * 0.58; // athletic muscle bulge
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x1 + nx * r1, y1 + ny * r1);
+      ctx.quadraticCurveTo(mx + nx * midR * 1.15, my + ny * midR * 1.15, x2 + nx * r2, y2 + ny * r2);
+      ctx.arc(x2, y2, r2, Math.atan2(ny, nx), Math.atan2(-ny, -nx), false);
+      ctx.quadraticCurveTo(mx - nx * midR * 0.92, my - ny * midR * 0.92, x1 - nx * r1, y1 - ny * r1);
+      ctx.arc(x1, y1, r1, Math.atan2(-ny, -nx), Math.atan2(ny, nx), false);
+      ctx.closePath();
+
+      // Deep crimson muscular shading
+      const grad = ctx.createLinearGradient(mx - nx * midR, my - ny * midR, mx + nx * midR, my + ny * midR);
+      if (isBack) {
+        grad.addColorStop(0, '#4f040c');
+        grad.addColorStop(0.55, '#8f0d1a');
+        grad.addColorStop(1, '#b81324');
+      } else {
+        grad.addColorStop(0, '#6e0712');
+        grad.addColorStop(0.45, '#cc1426');
+        grad.addColorStop(0.85, '#eb2639');
+        grad.addColorStop(1, '#ff4d5e');
+      }
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#09090f';
+      ctx.stroke();
+
+      // Organic black symbiote sinew veins winding across muscle
+      ctx.strokeStyle = '#0d0d14';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = Math.max(1.3, r1 * 0.28);
+      ctx.beginPath();
+      ctx.moveTo(x1 + dx * 0.12 - nx * r1 * 0.45, y1 + dy * 0.12 - ny * r1 * 0.45);
+      ctx.quadraticCurveTo(mx + nx * midR * 0.45, my + ny * midR * 0.45, x2 - dx * 0.12 - nx * r2 * 0.2, y2 - dy * 0.12 - ny * r2 * 0.2);
+      ctx.stroke();
+
+      ctx.lineWidth = Math.max(1.0, r1 * 0.2);
+      ctx.beginPath();
+      ctx.moveTo(x1 + dx * 0.28 + nx * r1 * 0.35, y1 + dy * 0.28 + ny * r1 * 0.35);
+      ctx.quadraticCurveTo(mx - nx * midR * 0.3, my - ny * midR * 0.3, x2 - dx * 0.18 + nx * r2 * 0.35, y2 - dy * 0.18 + ny * r2 * 0.35);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Carnage's oversized splayed obsidian-black clawed hand (just like the statue!)
+    _drawSymbioteClawHand(ctx, x, y, angle, scale = 1, isBack = false) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.scale(scale, scale);
+
+      // Crimson-black palm
+      ctx.fillStyle = isBack ? '#3d040a' : '#850a17';
+      ctx.strokeStyle = '#09090f';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(2, 0, 5.2, 4.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 4 Long Razor-Sharp Splayed Black Symbiote Claws
+      const claws = [
+        { ang: -0.78, len: 12.5, bend: -2.2 },
+        { ang: -0.28, len: 15.5, bend: -1.4 },
+        { ang: 0.22, len: 14.5, bend: 1.0 },
+        { ang: 0.72, len: 11.0, bend: 2.2 }
+      ];
+      for (const c of claws) {
+        ctx.save();
+        ctx.rotate(c.ang);
+        ctx.fillStyle = '#0d0d14';
+        ctx.beginPath();
+        ctx.moveTo(1, -2.0);
+        ctx.quadraticCurveTo(c.len * 0.55, -2.4 + c.bend * 0.3, c.len, c.bend);
+        ctx.quadraticCurveTo(c.len * 0.52, 1.5 + c.bend * 0.3, 1, 1.8);
+        ctx.closePath();
+        ctx.fill();
+        // Crimson inner sheen along claw base
+        ctx.strokeStyle = isBack ? '#730914' : '#d91629';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(2, 0);
+        ctx.lineTo(c.len * 0.5, c.bend * 0.35);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // Muscular gripping symbiote foot with claws
+    _drawSymbioteFoot(ctx, x, y, angle, isBack = false) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.fillStyle = isBack ? '#6b0712' : '#b81122';
+      ctx.strokeStyle = '#09090f';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-4, -3);
+      ctx.lineTo(10, -2);
+      ctx.lineTo(13, 2.5);
+      ctx.lineTo(-4, 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Black symbiote webbing over instep & sharp toe tips
+      ctx.fillStyle = '#0d0d14';
+      ctx.beginPath();
+      ctx.moveTo(7, -2);
+      ctx.lineTo(15, 1.5);
+      ctx.lineTo(9, 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Iconic arching black symbiote tendril ending in sculpted scythe/axe blade (from statue!)
+    _drawStatueTendril(ctx, sx, sy, c1x, c1y, c2x, c2y, ex, ey, baseW, bladeStyle = 'scythe') {
+      ctx.save();
+      ctx.lineCap = 'round';
+
+      // Thick tapering silhouette by drawing layered stroked segments along cubic bezier
+      const pts = [];
+      const steps = 14;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const m = 1 - u;
+        const px = m * m * m * sx + 3 * m * m * u * c1x + 3 * m * u * u * c2x + u * u * u * ex;
+        const py = m * m * m * sy + 3 * m * m * u * c1y + 3 * m * u * u * c2y + u * u * u * ey;
+        pts.push({ x: px, y: py, u });
+      }
+
+      // Outer dark glossy obsidian body
+      for (let i = 0; i < steps; i++) {
+        const p0 = pts[i];
+        const p1 = pts[i + 1];
+        const w = baseW * (1 - p0.u * 0.62);
+        ctx.strokeStyle = '#0b0b12';
+        ctx.lineWidth = w + 1.8;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+
+        // Dark crimson organic muscle core streak
+        ctx.strokeStyle = p0.u < 0.72 ? '#8c0b18' : '#2a2a38';
+        ctx.lineWidth = Math.max(1.1, w * 0.34);
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+
+      // Sculpted Jagged Blade / Scythe Head at the Tendril Tip!
+      const prev = pts[steps - 2];
+      const ang = Math.atan2(ey - prev.y, ex - prev.x);
+      ctx.translate(ex, ey);
+      ctx.rotate(ang);
+
+      if (bladeStyle === 'scythe') {
+        // Big jagged curved axe-scythe tip just like the top tendrils in the statue
+        ctx.fillStyle = '#0f0f17';
+        ctx.strokeStyle = '#050508';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-4, -3);
+        ctx.quadraticCurveTo(6, -12, 22, -4);
+        ctx.quadraticCurveTo(13, 3, 18, 9);
+        ctx.lineTo(10, 6);
+        ctx.lineTo(7, 11);
+        ctx.lineTo(1, 5);
+        ctx.lineTo(-4, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Glossy metallic-charcoal ridge & crimson vein accent
+        ctx.strokeStyle = '#48485e';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-1, -2);
+        ctx.quadraticCurveTo(8, -8, 19, -4);
+        ctx.stroke();
+        ctx.strokeStyle = '#c81022';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-2, 1);
+        ctx.lineTo(9, 2);
+        ctx.stroke();
+      } else {
+        // Curved hooked spike blade (waist & hip tendrils)
+        ctx.fillStyle = '#0f0f17';
+        ctx.strokeStyle = '#050508';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-3, -2.5);
+        ctx.quadraticCurveTo(6, -7, 16, -1);
+        ctx.quadraticCurveTo(7, 4, 3, 5.5);
+        ctx.lineTo(-3, 2.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#4a4a62';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, -1.5);
+        ctx.quadraticCurveTo(7, -4.5, 13, -1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    _drawTendrilStorm(ctx, p, t) {
+      // =====================================================
+      // SCREEN-WIDE SYMBIOTE TENDRIL STORM (KEY B)!
+      // 14 MASSIVE WRITHING BARBED CRIMSON-BLACK TENDRILS COVERING THE SCREEN!
+      // =====================================================
+      const prog = 1 - p.tendrilTimer / 0.62;
+      // Fast explosive lash out (0..0.28), hold writhing (0.28..0.72), rapid retract (0.72..1)
+      let extend;
+      if (prog < 0.28) extend = prog / 0.28;
+      else if (prog < 0.72) extend = 1;
+      else extend = Math.max(0, 1 - (prog - 0.72) / 0.28);
+
+      const gs = p.giantScale || 1;
+      const ox = p.x + p.w / 2;
+      const oy = p.y + p.h - 58 * gs;
+      const maxReach = 465 * Math.min(1.5, gs);
+      const seed = p.tendrilSeed || 0;
+
+      ctx.save();
+      // Explosive crimson symbiote shockwave burst behind Carnage
+      const waveR = (45 + prog * maxReach * 0.95);
+      ctx.strokeStyle = `rgba(230, 25, 46, ${(1 - prog) * 0.65})`;
+      ctx.lineWidth = 10 * (1 - prog * 0.5);
+      ctx.beginPath();
+      ctx.arc(ox, oy, waveR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 14 Giant Writhing Barbed Symbiote Tendrils radiating across the entire screen!
+      const count = 14;
+      for (let i = 0; i < count; i++) {
+        const baseAng = (Math.PI * 2 * i) / count + Math.sin(seed + i * 1.7) * 0.16;
+        const reach = maxReach * (0.72 + ((i * 37) % 30) / 100) * extend;
+        if (reach < 15) continue;
+
+        const dirX = Math.cos(baseAng);
+        const dirY = Math.sin(baseAng);
+        const perpX = -dirY;
+        const perpY = dirX;
+
+        const w1 = Math.sin(t * 22 + i * 2.1 + seed) * 58 * extend;
+        const w2 = Math.cos(t * 19 + i * 1.4 + seed) * 64 * extend;
+
+        const c1x = ox + dirX * reach * 0.34 + perpX * w1;
+        const c1y = oy + dirY * reach * 0.34 + perpY * w1;
+        const c2x = ox + dirX * reach * 0.7 + perpX * w2;
+        const c2y = oy + dirY * reach * 0.7 + perpY * w2;
+        const ex = ox + dirX * reach + perpX * (w1 * 0.25);
+        const ey = oy + dirY * reach + perpY * (w1 * 0.25);
+
+        // Thick glossy obsidian-black outer symbiote whip
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#09090f';
+        ctx.lineWidth = (15 - (i % 3) * 2) * Math.min(1.4, gs);
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey);
+        ctx.stroke();
+
+        // Vivid visceral crimson inner sinew core
+        ctx.strokeStyle = i % 2 === 0 ? '#e6192e' : '#b80e20';
+        ctx.lineWidth = (8.5 - (i % 3)) * Math.min(1.4, gs);
+        ctx.stroke();
+
+        // Bright glossy scarlet highlight vein
+        ctx.strokeStyle = '#ff6b7a';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        // Razor Barbed Symbiote Spear/Scythe Tip at the end of EVERY tendril!
+        const tipAng = Math.atan2(ey - c2y, ex - c2x);
+        ctx.save();
+        ctx.translate(ex, ey);
+        ctx.rotate(tipAng);
+        ctx.fillStyle = '#0c0c14';
+        ctx.strokeStyle = '#e6192e';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(28, 0);
+        ctx.lineTo(-10, -14);
+        ctx.lineTo(-2, -4);
+        ctx.lineTo(-16, 0);
+        ctx.lineTo(-2, 4);
+        ctx.lineTo(-10, 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // =====================================================
+    // VISCERAL BACK-VIEW CLIMBING CARNAGE (DE COSTAS ESCALANDO O PRÉDIO!)
+    // Matches the inked crimson sinew + obsidian black webbing comic style of Carnage!
+    // =====================================================
+    _drawCarnageBackClimb(ctx, p, t, gs, isSuper) {
+      const cx = p.x + p.w / 2;
+      const bottomY = p.y + p.h;
+      const phase = p.climbAnimPhase || 0;
+      const s = Math.sin(phase);
+      const c = Math.cos(phase);
+      const moveTilt = Math.max(-0.18, Math.min(0.18, p.vx * 0.0007));
+
+      ctx.save();
+      ctx.translate(cx, bottomY);
+
+      // Soft shadow cast directly onto the building glass/brick behind Carnage!
+      ctx.fillStyle = 'rgba(6, 6, 14, 0.36)';
+      ctx.beginPath();
+      ctx.ellipse(4, -52 * gs, 32 * gs, 46 * gs, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Super Furacão aura even while clinging to a skyscraper!
+      if (isSuper) {
+        for (let ring = 0; ring < 4; ring++) {
+          const ry = (-18 - ring * 24) * gs;
+          const rw = (38 + ring * 8) * gs;
+          ctx.strokeStyle = ring % 2 === 0 ? '#ffd229' : '#e6192e';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.ellipse(0, ry, rw, 10 * gs, Math.sin(t * 20 + ring) * 0.14, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      ctx.translate(0, -52 * gs);
+      ctx.rotate(moveTilt);
+      ctx.scale(gs, gs);
+      ctx.translate(0, 52);
+
+      // Helper for visceral inked crimson limb with glossy black symbiote webbing
+      const drawBackLimb = (x1, y1, x2, y2, r1, r2) => {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const mx = (x1 + x2) * 0.5;
+        const my = (y1 + y2) * 0.5;
+        const mr = (r1 + r2) * 0.6;
+
+        ctx.beginPath();
+        ctx.moveTo(x1 + nx * r1, y1 + ny * r1);
+        ctx.quadraticCurveTo(mx + nx * mr * 1.15, my + ny * mr * 1.15, x2 + nx * r2, y2 + ny * r2);
+        ctx.arc(x2, y2, r2, Math.atan2(ny, nx), Math.atan2(-ny, -nx), false);
+        ctx.quadraticCurveTo(mx - nx * mr, my - ny * mr, x1 - nx * r1, y1 - ny * r1);
+        ctx.arc(x1, y1, r1, Math.atan2(-ny, -nx), Math.atan2(ny, nx), false);
+        ctx.closePath();
+
+        const grad = ctx.createLinearGradient(mx - nx * mr, my - ny * mr, mx + nx * mr, my + ny * mr);
+        grad.addColorStop(0, '#5a050f');
+        grad.addColorStop(0.45, '#c41224');
+        grad.addColorStop(0.85, '#e8263a');
+        grad.addColorStop(1, '#7a0714');
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = '#09090f';
+        ctx.stroke();
+
+        // Inked black symbiote webbing veins along the muscle
+        ctx.strokeStyle = '#0c0c13';
+        ctx.lineWidth = 1.9;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x1 + dx * 0.14 - nx * r1 * 0.35, y1 + dy * 0.14 - ny * r1 * 0.35);
+        ctx.quadraticCurveTo(mx + nx * mr * 0.4, my + ny * mr * 0.4, x2 - dx * 0.15, y2 - dy * 0.15);
+        ctx.stroke();
+      };
+
+      // Helper for splayed razor-clawed gripping hand/foot pressed flat into the wall
+      const drawWallClaw = (x, y, ang, scale = 1) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(ang);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = '#9e0e1e';
+        ctx.strokeStyle = '#09090f';
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 6.2, 5.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        const fingers = [-0.95, -0.35, 0.25, 0.85];
+        for (const fa of fingers) {
+          ctx.save();
+          ctx.rotate(fa);
+          ctx.fillStyle = '#0d0d14';
+          ctx.beginPath();
+          ctx.moveTo(-1.8, -3);
+          ctx.lineTo(0, -14.5);
+          ctx.lineTo(2.0, -3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#c81224';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, -3);
+          ctx.lineTo(0, -9);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+      };
+
+      // Helper for sleek barbed crimson-black tendrils sprouting off his back!
+      const drawBackTendril = (sx, sy, c1x, c1y, c2x, c2y, ex, ey, w0) => {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#09090f';
+        ctx.lineWidth = w0 + 3.5;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#c81224';
+        ctx.lineWidth = w0;
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ff5266';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // Barbed curved spear tip matching carnage-idle.png!
+        const ang = Math.atan2(ey - c2y, ex - c2x);
+        ctx.translate(ex, ey);
+        ctx.rotate(ang);
+        ctx.fillStyle = '#c81224';
+        ctx.strokeStyle = '#09090f';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(15, 0);
+        ctx.lineTo(-5, -7);
+        ctx.lineTo(-1, -1.5);
+        ctx.lineTo(-8, 0);
+        ctx.lineTo(-1, 1.5);
+        ctx.lineTo(-5, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      // Alternating Spider-Man Wall-Crawl Limb Coordinates (symmetrical back view!)
+      const swayX = s * 3.5;
+      const hipY = -36;
+      const shY = -74;
+
+      // Arms reaching high alternately!
+      const lArmReach = s * 13;
+      const rArmReach = -s * 13;
+      const lElbowX = -29 + swayX * 0.5;
+      const lElbowY = shY - 6 - lArmReach * 0.6;
+      const lHandX = -24 + swayX * 0.3;
+      const lHandY = shY - 26 - lArmReach;
+
+      const rElbowX = 29 + swayX * 0.5;
+      const rElbowY = shY - 6 - rArmReach * 0.6;
+      const rHandX = 24 + swayX * 0.3;
+      const rHandY = shY - 26 - rArmReach;
+
+      // Legs bent wide like Spider-Man crawling on glass (opposite phase to arms!)
+      const lLegLift = -s * 12;
+      const rLegLift = s * 12;
+      const lKneeX = -27 + swayX * 0.4;
+      const lKneeY = hipY + 11 - lLegLift * 0.7;
+      const lFootX = -17 + swayX * 0.2;
+      const lFootY = -6 - Math.max(-4, lLegLift);
+
+      const rKneeX = 27 + swayX * 0.4;
+      const rKneeY = hipY + 11 - rLegLift * 0.7;
+      const rFootX = 17 + swayX * 0.2;
+      const rFootY = -6 - Math.max(-4, rLegLift);
+
+      // 1. Splayed Arms & Clawed Hands gripping wall
+      drawBackLimb(-16 + swayX, shY + 4, lElbowX, lElbowY, 7.2, 5.8);
+      drawBackLimb(lElbowX, lElbowY, lHandX, lHandY, 5.8, 4.4);
+      drawWallClaw(lHandX, lHandY, -0.18, 1.05);
+
+      drawBackLimb(16 + swayX, shY + 4, rElbowX, rElbowY, 7.2, 5.8);
+      drawBackLimb(rElbowX, rElbowY, rHandX, rHandY, 5.8, 4.4);
+      drawWallClaw(rHandX, rHandY, 0.18, 1.05);
+
+      // 2. Muscular Splayed Climbing Legs & Clawed Feet gripping wall
+      drawBackLimb(-10 + swayX, hipY + 2, lKneeX, lKneeY, 8.8, 6.6);
+      drawBackLimb(lKneeX, lKneeY, lFootX, lFootY, 6.6, 4.5);
+      drawWallClaw(lFootX, lFootY, -0.45, 0.92);
+
+      drawBackLimb(10 + swayX, hipY + 2, rKneeX, rKneeY, 8.8, 6.6);
+      drawBackLimb(rKneeX, rKneeY, rFootX, rFootY, 6.6, 4.5);
+      drawWallClaw(rFootX, rFootY, 0.45, 0.92);
+
+      // 3. SCULPTED MUSCULAR CRIMSON BACK (V-tapered Lats, Traps, Spinal Furrow!)
+      ctx.save();
+      ctx.translate(swayX, 0);
+      ctx.beginPath();
+      ctx.moveTo(-13, hipY + 6);
+      ctx.quadraticCurveTo(-18, hipY - 14, -22, shY + 2);  // Left lat -> broad shoulder
+      ctx.quadraticCurveTo(-12, shY - 10, 0, shY - 11);    // Upper traps/neck
+      ctx.quadraticCurveTo(12, shY - 10, 22, shY + 2);     // Right shoulder
+      ctx.quadraticCurveTo(18, hipY - 14, 13, hipY + 6);   // Right lat -> waist
+      ctx.quadraticCurveTo(0, hipY + 13, -13, hipY + 6);   // Lower back/hips
+      ctx.closePath();
+
+      const backGrad = ctx.createLinearGradient(-22, shY, 22, shY);
+      backGrad.addColorStop(0, '#5e050f');
+      backGrad.addColorStop(0.28, '#cf1426');
+      backGrad.addColorStop(0.5, '#7c0714'); // deep central spine shadow!
+      backGrad.addColorStop(0.72, '#db182b');
+      backGrad.addColorStop(1, '#5e050f');
+      ctx.fillStyle = backGrad;
+      ctx.fill();
+      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = '#09090f';
+      ctx.stroke();
+
+      // Deep central spinal furrow + shoulder-blade contours
+      ctx.strokeStyle = '#180408';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, shY - 8);
+      ctx.lineTo(0, hipY + 8);
+      ctx.stroke();
+
+      // Shoulder blade highlights
+      ctx.strokeStyle = 'rgba(255, 95, 110, 0.42)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-14, shY + 3); ctx.quadraticCurveTo(-10, shY + 12, -5, shY + 14);
+      ctx.moveTo(14, shY + 3); ctx.quadraticCurveTo(10, shY + 12, 5, shY + 14);
+      ctx.stroke();
+
+      // Dense Visceral Organic Black Symbiote Webbing crawling symmetrically-organically over his back!
+      ctx.strokeStyle = '#0b0b12';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-19, shY + 2); ctx.quadraticCurveTo(-6, shY + 12, 18, shY + 5);
+      ctx.moveTo(-16, shY + 16); ctx.quadraticCurveTo(2, shY + 8, 15, shY + 20);
+      ctx.moveTo(-13, hipY - 8); ctx.quadraticCurveTo(0, hipY - 18, 13, hipY - 6);
+      ctx.moveTo(-11, hipY + 2); ctx.quadraticCurveTo(0, hipY - 4, 10, hipY + 4);
+      ctx.stroke();
+
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(-10, shY - 6); ctx.quadraticCurveTo(-13, shY + 14, -7, hipY + 6);
+      ctx.moveTo(10, shY - 6); ctx.quadraticCurveTo(13, shY + 14, 7, hipY + 6);
+      ctx.stroke();
+
+      // 4. BACK OF CARNAGE'S HEAD (Seen from behind — crimson veined cranium!)
+      const hy = shY - 19;
+      ctx.beginPath();
+      ctx.ellipse(0, hy, 12.5, 14.5, 0, 0, Math.PI * 2);
+      const headGrad = ctx.createRadialGradient(-3, hy - 4, 2, 0, hy, 15);
+      headGrad.addColorStop(0, '#eb263a');
+      headGrad.addColorStop(0.65, '#b80f20');
+      headGrad.addColorStop(1, '#5a050f');
+      ctx.fillStyle = headGrad;
+      ctx.fill();
+      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = '#09090f';
+      ctx.stroke();
+
+      // Black symbiote webbing wrapping cleanly over the back of his head & nape!
+      ctx.strokeStyle = '#0b0b12';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-9, hy - 6); ctx.quadraticCurveTo(0, hy - 1, 9, hy - 7);
+      ctx.moveTo(-10, hy + 2); ctx.quadraticCurveTo(0, hy + 7, 10, hy + 1);
+      ctx.moveTo(-4, hy - 13); ctx.quadraticCurveTo(-6, hy, -3, hy + 13);
+      ctx.moveTo(4, hy - 13); ctx.quadraticCurveTo(6, hy, 3, hy + 13);
+      ctx.stroke();
+
+      // 5. 4 SLEEK BARBED SYMBIOTE TENDRILS FANNING OFF HIS BACK TOWARD VIEWER!
+      const w1 = Math.sin(t * 5.2) * 8;
+      const w2 = Math.cos(t * 4.6 + 1.3) * 9;
+      drawBackTendril(-8, shY + 4, -36, shY - 26 + w1, -54, shY - 8 + w2, -52, shY - 34 + w1, 4.8);
+      drawBackTendril(8, shY + 4, 36, shY - 26 - w1, 54, shY - 8 - w2, 52, shY - 34 - w1, 4.8);
+      drawBackTendril(-10, shY + 18, -38, shY + 16 + w2, -52, shY + 34 - w1, -46, shY + 48 + w2, 4.0);
+      drawBackTendril(10, shY + 18, 38, shY + 16 - w2, 52, shY + 34 + w1, 46, shY + 48 - w2, 4.0);
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    _drawCarnage(ctx, p, t) {
+      const cx = p.x + p.w / 2;
+      const bottomY = p.y + p.h;
+      const isSuper = p.superTimer > 0;
+
+      // =====================================================
+      // PLAYER PILOTING THE COLOSSAL MECHA T-REX!
+      // =====================================================
+      if (p.inMechaTrex) {
+        const running = p.onGround && Math.abs(p.vx) > 20;
+        const bob = running ? Math.abs(Math.sin(t * 7.5)) * 12 : Math.sin(t * 2.8) * 3;
+        const img = this.sprites && this.sprites.mechaTrex;
+        const spriteReady = img && img.complete && img.naturalWidth > 0;
+
+        ctx.save();
+        ctx.translate(cx, bottomY);
+
+        // Massive shadow on street when grounded
+        if (p.onGround) {
+          ctx.fillStyle = 'rgba(8, 8, 16, 0.52)';
+          ctx.beginPath();
+          ctx.ellipse(0, 3, 210, 22, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Blazing cyan jet-thruster flames under robotic feet when jumping!
+          const fl = 38 + Math.sin(t * 48) * 14;
+          for (const fx of [-85, 75]) {
+            ctx.fillStyle = '#21d4fd';
+            ctx.beginPath();
+            ctx.moveTo(fx - 20, -4);
+            ctx.lineTo(fx, fl);
+            ctx.lineTo(fx + 20, -4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(fx - 9, -4);
+            ctx.lineTo(fx, fl * 0.65);
+            ctx.lineTo(fx + 9, -4);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        // Crimson-Carnage Symbiote Pilot Energy Aura glowing around the piloted Mecha!
+        const pilotAura = ctx.createRadialGradient(0, -230 - bob, 20, 0, -230 - bob, 260);
+        pilotAura.addColorStop(0, 'rgba(230, 25, 46, 0.34)');
+        pilotAura.addColorStop(0.65, 'rgba(33, 212, 253, 0.16)');
+        pilotAura.addColorStop(1, 'rgba(230, 25, 46, 0)');
+        ctx.fillStyle = pilotAura;
+        ctx.beginPath();
+        ctx.arc(0, -230 - bob, 260, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Super Furacão rings around piloted Mecha T-Rex!
+        if (isSuper) {
+          for (let ring = 0; ring < 5; ring++) {
+            const ry = -60 - ring * 76;
+            const rw = 175 + ring * 26 + Math.sin(t * 24 + ring) * 12;
+            ctx.strokeStyle = ring % 2 === 0 ? '#ffd229' : '#e6192e';
+            ctx.lineWidth = 9;
+            ctx.beginPath();
+            ctx.ellipse(0, ry, rw, 28, Math.sin(t * 18 + ring) * 0.1, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+
+        ctx.save();
+        // Native mecha-trex.png faces LEFT -> flip when facing RIGHT (p.facing === 1)
+        const flipX = p.facing === 1 ? -1 : 1;
+        ctx.translate(0, -bob);
+        ctx.scale(flipX * (p.scaleX || 1), p.scaleY || 1);
+
+        const drawH = 450;
+        const drawW = spriteReady ? drawH * (img.naturalWidth / img.naturalHeight) : 565;
+        if (spriteReady) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, -drawW * 0.5, -drawH + 6, drawW, drawH);
+        }
+
+        // Little Carnage symbiote tendrils curling playfully off the piloted cockpit!
+        ctx.strokeStyle = '#e6192e';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        for (let k = 0; k < 3; k++) {
+          const wv = Math.sin(t * 9 + k * 2.2) * 18;
+          ctx.beginPath();
+          ctx.moveTo(-40 + k * 25, -340 + k * 14);
+          ctx.quadraticCurveTo(20 + k * 35, -405 + wv, 80 + k * 30, -370 - wv * 0.6);
+          ctx.stroke();
+        }
+
+        // Blazing Fire Blast Flash right inside his robotic jaws when breathing fire!
+        if (p.mechaFireFlash > 0) {
+          const mx = -drawW * 0.37;
+          const my = -drawH * 0.81;
+          const r = 34 + (p.mechaFireFlash / 0.34) * 58;
+          const fg = ctx.createRadialGradient(mx, my, 5, mx, my, r);
+          fg.addColorStop(0, '#ffffff');
+          fg.addColorStop(0.35, '#ffd229');
+          fg.addColorStop(0.7, '#ff4d00');
+          fg.addColorStop(1, 'rgba(255, 50, 0, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(mx, my, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
+
+      const gs = p.giantScale || 1;
+      const isGiant = gs > 1.05;
+      const running = p.onGround && Math.abs(p.vx) > 25;
+      const climbing = Boolean(p.climbing);
+      const airborne = !p.onGround || Boolean(p.grappleTarget);
+      const attacking = p.attackTimer > 0;
+
+      // =====================================================
+      // BACK-FACING SPIDER-MAN WALL-CLIMBING VIEW (DE COSTAS PARA A TELA!)
+      // =====================================================
+      if (climbing && !attacking) {
+        this._drawCarnageBackClimb(ctx, p, t, gs, isSuper);
+        return;
+      }
+
+      // Pick the matching high-detail visceral Carnage sprite
+      let spriteKey = 'idle';
+      if (attacking) {
+        spriteKey = 'attack';
+      } else if (climbing) {
+        // Spider-Man wall-crawling pose cycling smoothly as he climbs the building!
+        const movingOnWall = Math.abs(p.vx) > 5 || Math.abs(p.vy) > 5;
+        spriteKey = movingOnWall && Math.floor(t * 7.5) % 2 === 1 ? 'run2' : 'air';
+      } else if (airborne) {
+        spriteKey = 'air';
+      } else if (running) {
+        spriteKey = Math.floor(t * 7.2) % 2 === 0 ? 'run1' : 'run2';
+      }
+      const img = this.sprites && this.sprites[spriteKey];
+      const spriteReady = img && img.complete && img.naturalWidth > 0;
+
+      ctx.save();
+      ctx.translate(cx, bottomY);
+
+      // Subtle grounded contact shadow on street / platforms (scales with Giant Mode!)
+      if (p.onGround) {
+        ctx.fillStyle = 'rgba(8, 8, 16, 0.44)';
+        ctx.beginPath();
+        ctx.ellipse(0, 1, 34 * gs, 6 * Math.min(1.4, gs), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Giant Strawberry Power Aura behind MEGA Carnage!
+      if (isGiant) {
+        const pulse = 0.24 + Math.sin(t * 9) * 0.08;
+        const gAura = ctx.createRadialGradient(0, -64 * gs, 12, 0, -64 * gs, 92 * gs);
+        gAura.addColorStop(0, `rgba(255, 42, 75, ${pulse})`);
+        gAura.addColorStop(1, 'rgba(255, 42, 75, 0)');
+        ctx.fillStyle = gAura;
+        ctx.beginPath();
+        ctx.arc(0, -64 * gs, 92 * gs, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Super Furacão Simbionte Cyclone Aura!
+      if (isSuper) {
+        ctx.save();
+        for (let ring = 0; ring < 5; ring++) {
+          const ry = (-16 - ring * 20) * gs;
+          const rw = (38 + ring * 11 + Math.sin(t * 26 + ring) * 5) * gs;
+          ctx.strokeStyle = ring % 2 === 0 ? '#e6192e' : '#0b0b12';
+          ctx.lineWidth = 6.5 * Math.min(1.35, gs);
+          ctx.beginPath();
+          ctx.ellipse(0, ry, rw, 12 * gs, Math.sin(t * 20 + ring) * 0.16, 0, Math.PI * 2);
+          ctx.stroke();
+          if (ring % 2 === 0) {
+            ctx.strokeStyle = '#ffd229';
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      if (spriteReady) {
+        // Compute lively dynamic squash/stretch, breathing, stride bounce & swing tilt
+        let dynScaleX = (p.scaleX || 1) * gs;
+        let dynScaleY = (p.scaleY || 1) * gs;
+        let offsetY = 0;
+        let offsetX = 0;
+        let tilt = 0;
+
+        if (climbing) {
+          // Clinging firmly to the skyscraper glass/brick like Spider-Man!
+          const movingOnWall = Math.abs(p.vx) > 5 || Math.abs(p.vy) > 5;
+          tilt = p.vy < -10 ? -0.35 : (p.vy > 10 ? 0.35 : -0.18);
+          if (movingOnWall) {
+            offsetY = Math.sin(t * 14) * 3;
+          }
+        } else if (!running && !airborne && !attacking) {
+          // Living visceral predatory breathing
+          const br = Math.sin(t * 3.8);
+          dynScaleY *= 1 + br * 0.022;
+          dynScaleX *= 1 - br * 0.015;
+        } else if (running && !attacking) {
+          offsetY = -Math.abs(Math.sin(t * 15)) * 5;
+          tilt = 0.05;
+        } else if (p.grappleTarget) {
+          tilt = Math.max(-0.32, Math.min(0.32, -p.vx * 0.00055));
+        } else if (airborne && !attacking) {
+          tilt = Math.max(-0.18, Math.min(0.22, p.vy * 0.00024));
+        }
+
+        if (attacking) {
+          const prog = 1 - p.attackTimer / 0.24;
+          const lunge = Math.sin(prog * Math.PI);
+          offsetX = lunge * 14;
+          tilt = lunge * 0.08;
+        }
+
+        ctx.scale(p.facing * dynScaleX, dynScaleY);
+
+        // Double-jump rapid somersault spin
+        if (p.doubleJumpSpin > 0) {
+          const spin = (1 - p.doubleJumpSpin / 0.34) * Math.PI * 2;
+          ctx.translate(0, -56);
+          ctx.rotate(spin);
+          ctx.translate(0, 56);
+        } else if (tilt !== 0) {
+          ctx.translate(offsetX, -56 + offsetY);
+          ctx.rotate(tilt);
+          ctx.translate(0, 56);
+        } else {
+          ctx.translate(offsetX, offsetY);
+        }
+
+        // Draw crisp high-res illustrated Carnage sprite flush to ground baseline
+        const drawH = attacking ? 128 : 124;
+        const drawW = drawH * (img.naturalWidth / img.naturalHeight);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        // Slight vertical tuck (+3px) so clawed toes plant solidly on the curb
+        ctx.drawImage(img, -drawW * 0.5, -drawH + 3, drawW, drawH);
+
+        // Visceral crimson-and-black slash crescent sweeping off the morphed symbiote blade!
+        if (attacking) {
+          const prog = 1 - p.attackTimer / 0.24;
+          const alpha = Math.sin(prog * Math.PI);
+          const slashR = 62 + prog * 34;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, alpha * 0.92);
+
+          // Dark obsidian outer edge slash
+          ctx.strokeStyle = '#09090f';
+          ctx.lineWidth = 18;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(30, -48, slashR, -0.82, 0.78);
+          ctx.stroke();
+
+          // Glowing visceral crimson slash body
+          ctx.strokeStyle = '#e6192e';
+          ctx.lineWidth = 11;
+          ctx.beginPath();
+          ctx.arc(32, -48, slashR, -0.78, 0.72);
+          ctx.stroke();
+
+          // White-hot comic edge highlight
+          ctx.strokeStyle = '#ffe5ea';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.arc(36, -48, slashR + 2, -0.62, 0.55);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Dramatic Symbiote Hands Shooting Sticky Webs Forward (KeyV / Num 1)!
+        if (p.webShotTimer > 0) {
+          this._drawCarnageHandWebCast(ctx, p, t);
+        }
+
+        ctx.restore();
+        return;
+      }
+
+      // Fallback silhouette only during the brief millisecond before images load
+      ctx.fillStyle = '#c81022';
+      roundRect(ctx, -18, -72, 36, 72, 10);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawCarnageHandWebCast(ctx, p, t) {
+      const prog = 1 - p.webShotTimer / 0.25;
+      const thrust = Math.sin(Math.min(1, prog * 1.3) * Math.PI);
+      const ext = 10 + thrust * 16;
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Two outstretched clawed symbiote forearms + wrist-flick hands shooting webs!
+      const arms = [
+        { sy: -66, ey: -62, dx: ext - 3, alpha: 0.92 },
+        { sy: -54, ey: -52, dx: ext + 5, alpha: 1.0 }
+      ];
+      for (const a of arms) {
+        ctx.save();
+        ctx.globalAlpha = a.alpha;
+        // Muscular forearm (dark ink outline + crimson muscle + black symbiote veins)
+        ctx.strokeStyle = '#09090f';
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.moveTo(8, a.sy);
+        ctx.lineTo(28 + a.dx, a.ey);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#d41428';
+        ctx.lineWidth = 7.5;
+        ctx.stroke();
+
+        ctx.strokeStyle = '#0c0c14';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(12, a.sy - 2);
+        ctx.quadraticCurveTo(20 + a.dx * 0.5, a.ey + 3, 28 + a.dx, a.ey - 1);
+        ctx.stroke();
+
+        // Splayed Spider-Web-Shooting Clawed Hand at Wrist!
+        const hx = 30 + a.dx;
+        const hy = a.ey;
+        ctx.fillStyle = '#e6192e';
+        ctx.strokeStyle = '#09090f';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(hx, hy, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Iconic splayed upper/lower fingers (thwip gesture!)
+        const fingers = [
+          { fx: 9, fy: -8 },
+          { fx: 10, fy: -3 },
+          { fx: 10, fy: 4 },
+          { fx: 8, fy: 9 }
+        ];
+        ctx.strokeStyle = '#09090f';
+        ctx.lineWidth = 3.2;
+        for (const f of fingers) {
+          ctx.beginPath();
+          ctx.moveTo(hx + 2, hy);
+          ctx.lineTo(hx + f.fx, hy + f.fy);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Bright Sticky Web Muzzle Blast & Streaming Silk Strands right from His Palms!
+      const mx = 42 + ext;
+      const my = -56;
+      const blastAlpha = Math.max(0, 1 - prog * 1.15);
+      ctx.globalAlpha = blastAlpha;
+
+      // Radial white-crimson web flash
+      const fg = ctx.createRadialGradient(mx, my, 2, mx, my, 26);
+      fg.addColorStop(0, '#ffffff');
+      fg.addColorStop(0.55, 'rgba(255, 255, 255, 0.85)');
+      fg.addColorStop(0.85, 'rgba(230, 25, 46, 0.5)');
+      fg.addColorStop(1, 'rgba(230, 25, 46, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(mx, my, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Three snappy silk shooting lines flying forward from his palms
+      const shootLen = 34 + prog * 54;
+      for (let k = -1; k <= 1; k++) {
+        ctx.strokeStyle = '#09090f';
+        ctx.lineWidth = 5.5;
+        ctx.beginPath();
+        ctx.moveTo(mx - 2, my + k * 4);
+        ctx.lineTo(mx + shootLen, my + k * 14);
+        ctx.stroke();
+
+        ctx.strokeStyle = k === 0 ? '#ffffff' : '#ffdae0';
+        ctx.lineWidth = 2.8;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    _drawEnemy(ctx, en, t) {
+      ctx.save();
+      const cx = en.x + en.w / 2;
+      const bottomY = en.y + en.h;
+      const flash = en.hitFlash > 0;
+
+      if (en.type === 'patrol') {
+        // =====================================================
+        // CAPANGA DE RUA (Street Gang Bandit with Ski-Mask & Crowbar!)
+        // =====================================================
+        const isWebbed = (en.webTimer || 0) > 0;
+        const stride = isWebbed ? 0 : Math.sin(t * 10 + en.id) * 9;
+        const bob = isWebbed ? 0 : Math.abs(Math.sin(t * 10 + en.id)) * 2.5;
+        const wiggle = isWebbed ? Math.sin(t * 28 + en.id) * 2.2 : 0;
+
+        ctx.translate(cx + wiggle, bottomY);
+        // Ground contact shadow
+        ctx.fillStyle = 'rgba(8, 8, 16, 0.38)';
+        ctx.beginPath();
+        ctx.ellipse(0, 1, 28, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const sz = 1.48;
+        ctx.scale((en.dir || 1) * sz * (flash ? 1.1 : 1), sz * (flash ? 0.9 : 1));
+
+        // Striding Heavy Boots & Dark Jeans
+        ctx.lineCap = 'round';
+        // Back leg
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.moveTo(-4, -22 - bob);
+        ctx.lineTo(-5 - stride, -4);
+        ctx.stroke();
+        ctx.strokeStyle = '#252c40';
+        ctx.lineWidth = 7;
+        ctx.stroke();
+        // Front leg
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.moveTo(5, -22 - bob);
+        ctx.lineTo(5 + stride, -4);
+        ctx.stroke();
+        ctx.strokeStyle = '#313a54';
+        ctx.lineWidth = 7;
+        ctx.stroke();
+
+        // Heavy Combat Boots
+        ctx.fillStyle = '#14151f';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        roundRect(ctx, -10 - stride, -8, 13, 8, 3);
+        ctx.fill();
+        ctx.stroke();
+        roundRect(ctx, 1 + stride, -8, 14, 8, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        // Back Arm
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 10.5;
+        ctx.beginPath();
+        ctx.moveTo(-10, -40 - bob);
+        ctx.lineTo(-16 - stride * 0.4, -26 - bob);
+        ctx.stroke();
+        ctx.strokeStyle = '#c98e6b';
+        ctx.lineWidth = 5.5;
+        ctx.stroke();
+
+        // Stocky Street Bandit Torso (Dark Leather Vest over Gritty Street Shirt)
+        roundRect(ctx, -15, -46 - bob, 30, 26, 7);
+        ctx.fillStyle = flash ? '#ffffff' : '#404558';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+
+        // Leather Vest Lapels & Gold Buckle Belt
+        ctx.fillStyle = '#1b1d28';
+        ctx.fillRect(-14, -46 - bob, 10, 22);
+        ctx.fillRect(4, -46 - bob, 10, 22);
+        ctx.strokeRect(-14, -46 - bob, 10, 22);
+        ctx.strokeRect(4, -46 - bob, 10, 22);
+        // Belt
+        ctx.fillStyle = '#14141d';
+        ctx.fillRect(-15, -25 - bob, 30, 5);
+        ctx.fillStyle = '#ffd229';
+        ctx.fillRect(-3, -25 - bob, 7, 5);
+
+        // Head with Black Bandit Ski-Mask & Slouched Street Beanie!
+        const hy = -55 - bob;
+        ctx.beginPath();
+        ctx.arc(1, hy, 12.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#181924';
+        ctx.fill();
+        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+
+        // Cutout Skin Strip around Angry Eyes + Mouth
+        roundRect(ctx, -4, hy - 5, 16, 6.5, 3);
+        ctx.fillStyle = '#d99e79';
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Angry Scowling Bandit Eyes
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, hy - 3.5, 4.5, 3.5);
+        ctx.fillRect(6.5, hy - 3.5, 4.5, 3.5);
+        ctx.fillStyle = INK;
+        ctx.fillRect(2, hy - 2.5, 2, 2);
+        ctx.fillRect(8.5, hy - 2.5, 2, 2);
+        // Furrowed mean eyebrows
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-1, hy - 5); ctx.lineTo(5, hy - 3);
+        ctx.moveTo(12, hy - 5); ctx.lineTo(6.5, hy - 3);
+        ctx.stroke();
+
+        // Mouth gritted scowl
+        roundRect(ctx, 1, hy + 4, 9, 4, 2);
+        ctx.fillStyle = '#d99e79';
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(2, hy + 6);
+        ctx.lineTo(9, hy + 5.5);
+        ctx.stroke();
+
+        // Dark Crimson / Burgundy Bandit Beanie Cap!
+        ctx.fillStyle = '#73192c';
+        ctx.beginPath();
+        ctx.arc(0, hy - 4, 13, Math.PI * 1.05, -0.08);
+        ctx.closePath();
+        ctx.fill();
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        // Beanie ribbed cuff
+        roundRect(ctx, -13, hy - 8, 26, 5, 2);
+        ctx.fillStyle = '#52101f';
+        ctx.fill();
+        ctx.stroke();
+
+        // Front Arm swinging a Curved Steel Crowbar!
+        const swingArm = Math.sin(t * 10 + en.id) * 4;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 10.5;
+        ctx.beginPath();
+        ctx.moveTo(9, -40 - bob);
+        ctx.lineTo(17, -29 - bob + swingArm);
+        ctx.stroke();
+        ctx.strokeStyle = '#d99e79';
+        ctx.lineWidth = 5.5;
+        ctx.stroke();
+
+        // Steel Crowbar weapon in hand!
+        ctx.save();
+        ctx.translate(18, -30 - bob + swingArm);
+        ctx.rotate(-0.55 + Math.sin(t * 8) * 0.14);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(0, 6);
+        ctx.lineTo(0, -24);
+        ctx.quadraticCurveTo(0, -31, 8, -28);
+        ctx.stroke();
+        ctx.strokeStyle = '#9aa8bd';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        // Red painted pry-tip
+        ctx.strokeStyle = '#e6192e';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -22);
+        ctx.quadraticCurveTo(0, -31, 8, -28);
+        ctx.stroke();
+        ctx.restore();
+      } else if (en.type === 'drone') {
+        // =====================================================
+        // BANDIDO A JATO (Armored Jetpack Sky-Crook!)
+        // =====================================================
+        const hover = Math.sin(t * 6.5 + en.id) * 6;
+        const sz = 1.45;
+        ctx.translate(cx, bottomY + hover);
+        ctx.scale((en.dir || 1) * sz * (flash ? 1.1 : 1), sz * (flash ? 0.9 : 1));
+        ctx.rotate(0.14);
+
+        // Twin Jetpack Blazing Exhaust Flames!
+        const flameH = 16 + Math.sin(t * 42) * 7;
+        ctx.fillStyle = '#ff6b1c';
+        ctx.beginPath();
+        ctx.moveTo(-21, -24);
+        ctx.lineTo(-14, -24 + flameH);
+        ctx.lineTo(-9, -24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffe066';
+        ctx.beginPath();
+        ctx.moveTo(-18, -24);
+        ctx.lineTo(-14.5, -24 + flameH * 0.65);
+        ctx.lineTo(-11, -24);
+        ctx.closePath();
+        ctx.fill();
+
+        // Armored Metallic Jetpack on Back
+        roundRect(ctx, -23, -48, 13, 25, 4);
+        ctx.fillStyle = '#5c667d';
+        ctx.fill();
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        ctx.fillStyle = '#ffd229';
+        ctx.fillRect(-21, -43, 9, 4);
+
+        // Mid-air Dangling Boots & Tactical Pants
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 10.5;
+        ctx.beginPath();
+        ctx.moveTo(-3, -21); ctx.lineTo(-10, -4);
+        ctx.moveTo(5, -21); ctx.lineTo(10, -7);
+        ctx.stroke();
+        ctx.strokeStyle = '#2c224a';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        // Tactical Villain Jumpsuit Torso (Dark Purple & Charcoal Armor)
+        roundRect(ctx, -12, -44, 24, 25, 7);
+        ctx.fillStyle = flash ? '#ffffff' : '#4a2574';
+        ctx.fill();
+        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        // Chest Harness Straps
+        ctx.strokeStyle = '#181822';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-10, -42); ctx.lineTo(10, -24);
+        ctx.moveTo(10, -42); ctx.lineTo(-10, -24);
+        ctx.stroke();
+
+        // Menacing Villain Helmet + Glowing Amber Visor Goggles!
+        ctx.beginPath();
+        ctx.arc(2, -52, 11.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#252638';
+        ctx.fill();
+        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        // Glowing yellow tactical goggles
+        roundRect(ctx, 1, -56, 13, 7, 3);
+        ctx.fillStyle = '#ffd229';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Dark metallic respirator
+        roundRect(ctx, 3, -48, 9, 5, 2);
+        ctx.fillStyle = '#484d66';
+        ctx.fill();
+        ctx.stroke();
+
+        // Front Arm Aiming Wrist Zapper!
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 9.5;
+        ctx.beginPath();
+        ctx.moveTo(7, -37);
+        ctx.lineTo(20, -33);
+        ctx.stroke();
+        ctx.strokeStyle = '#4a2574';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+        roundRect(ctx, 17, -37, 10, 8, 3);
+        ctx.fillStyle = '#ff7b1c';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else if (en.type === 'turret') {
+        // =====================================================
+        // BANDIDO ATIRADOR (Heavy Enforcer with Energy Blaster!)
+        // =====================================================
+        ctx.translate(cx, bottomY);
+        ctx.fillStyle = 'rgba(8, 8, 16, 0.4)';
+        ctx.beginPath();
+        ctx.ellipse(0, 1, 30, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const recoil = en.charge > 0.78 ? -3 : 0;
+        const sz = 1.48;
+        ctx.scale((en.dir || -1) * sz * (flash ? 1.1 : 1), sz * (flash ? 0.9 : 1));
+
+        // Wide Braced Stance Legs & Combat Boots
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 13;
+        ctx.beginPath();
+        ctx.moveTo(-7, -23); ctx.lineTo(-14, -4);
+        ctx.moveTo(7, -23); ctx.lineTo(13, -4);
+        ctx.stroke();
+        ctx.strokeStyle = '#232738';
+        ctx.lineWidth = 7.5;
+        ctx.stroke();
+
+        // Burly Armored Trenchcoat / Flak Vest Torso
+        roundRect(ctx, -18, -48, 36, 28, 8);
+        ctx.fillStyle = flash ? '#ffffff' : '#2a334a';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        // Tactical red shoulder pads
+        roundRect(ctx, -20, -48, 11, 10, 4);
+        ctx.fillStyle = '#8f1d2c';
+        ctx.fill();
+        ctx.stroke();
+        roundRect(ctx, 9, -48, 11, 10, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Heavy Masked Bandit Head + Glowing Red Targeting Visor!
+        ctx.beginPath();
+        ctx.arc(0, -57, 12.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#181a24';
+        ctx.fill();
+        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        // Red cyber-bandit targeting visor
+        roundRect(ctx, 1, -61, 13, 6.5, 2.5);
+        ctx.fillStyle = en.charge > 0.65 ? '#ff2a44' : '#ff7b1c';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Chunky Comic Heavy Energy Blaster Cannon!
+        ctx.save();
+        ctx.translate(recoil, 0);
+        roundRect(ctx, -6, -40, 34, 15, 5);
+        ctx.fillStyle = '#48526b';
+        ctx.fill();
+        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        // Yellow/Black hazard barrel tip
+        roundRect(ctx, 20, -42, 12, 19, 4);
+        ctx.fillStyle = '#ffd229';
+        ctx.fill();
+        ctx.stroke();
+        // Glowing plasma core charging right before shot!
+        ctx.fillStyle = en.charge > 0.65 ? '#ff3864' : '#21d4fd';
+        roundRect(ctx, 2, -36, 15, 7, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else if (en.type === 'trex') {
+        // =====================================================
+        // 🤖 MECHA T-REX COLOSSAL (TAMANHO DE PRÉDIO • 100 HITS!)
+        // =====================================================
+        const isWebLocked = (en.webLockTimer || 0) > 0;
+        const stomp = (en.charge > 0 || isWebLocked) ? 0 : Math.sin(t * 3.4 + en.id);
+        const bob = Math.abs(stomp) * 7;
+        const breathe = isWebLocked ? 0 : Math.sin(t * 2.6 + en.id) * 0.015;
+        const img = this.sprites && this.sprites.mechaTrex;
+        const spriteReady = img && img.complete && img.naturalWidth > 0;
+
+        ctx.translate(cx, bottomY);
+
+        // Colossal dark shadow on the avenue under his giant robotic claws
+        ctx.fillStyle = 'rgba(8, 8, 16, 0.52)';
+        ctx.beginPath();
+        ctx.ellipse(0, 3, 210, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ambient glowing cyan cyber-reactor aura under belly
+        const coreAura = ctx.createRadialGradient(0, -230 - bob, 20, 0, -230 - bob, 240);
+        coreAura.addColorStop(0, en.charge > 0 ? 'rgba(255, 110, 30, 0.34)' : 'rgba(33, 212, 253, 0.22)');
+        coreAura.addColorStop(1, 'rgba(33, 212, 253, 0)');
+        ctx.fillStyle = coreAura;
+        ctx.beginPath();
+        ctx.arc(0, -230 - bob, 240, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        // Native mecha-trex.png faces LEFT (dir === -1 -> +1 scale, dir === +1 -> -1 mirrored)
+        const flipX = (en.dir || -1) === -1 ? 1 : -1;
+        const webPop = (en.webHitAnim || 0) > 0 ? 1 + (en.webHitAnim / 0.32) * 0.03 : 1;
+        const sx = flipX * (1 - breathe) * (flash ? 1.03 : 1) * webPop;
+        const sy = (1 + breathe) * (flash ? 0.97 : 1) / webPop;
+        const shakeX = flash
+          ? (Math.random() - 0.5) * 10
+          : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0);
+        ctx.translate(shakeX, -bob);
+        ctx.scale(sx, sy);
+
+        const drawH = 450;
+        const drawW = spriteReady ? drawH * (img.naturalWidth / img.naturalHeight) : 565;
+
+        if (spriteReady) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, -drawW * 0.5, -drawH + 6, drawW, drawH);
+
+          // Metallic impact flash glow overlay on hit
+          if (flash) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = 0.45;
+            ctx.drawImage(img, -drawW * 0.5, -drawH + 6, drawW, drawH);
+            ctx.restore();
+          }
+        } else {
+          ctx.fillStyle = '#c81224';
+          roundRect(ctx, -180, -420, 360, 420, 20);
+          ctx.fill();
+        }
+
+        // Blazing Fire + Cyan Plasma Charge inside his Colossal Mechanical Jaws! (Disabled when 5/5 webbed!)
+        if (en.charge > 0.05 && !isWebLocked) {
+          const mx = -drawW * 0.37;
+          const my = -drawH * 0.81;
+          const r = 24 + en.charge * 52;
+          const fg = ctx.createRadialGradient(mx, my, 4, mx, my, r);
+          fg.addColorStop(0, '#ffffff');
+          fg.addColorStop(0.35, '#ffd229');
+          fg.addColorStop(0.68, '#ff5214');
+          fg.addColorStop(0.88, 'rgba(33, 212, 253, 0.55)');
+          fg.addColorStop(1, 'rgba(255, 50, 0, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(mx, my, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Progressive 5-Layer Symbiote Webbing climbing from FEET -> LEGS -> BELLY -> NECK -> HEAD!
+        if ((en.webStacks || 0) > 0) {
+          this._drawTrexProgressiveWebs(ctx, en, drawW, drawH, t);
+        }
+
+        ctx.restore();
+      }
+
+      ctx.restore();
+
+      // World-space non-flipped overlays: Bandit Web Cocoon OR Colossal Mecha T-Rex Web Counter Pill!
+      if (en.type !== 'trex' && (en.webTimer || 0) > 0) {
+        this._drawBanditWebCocoon(ctx, en, t);
+      } else if (en.type === 'trex' && (en.webStacks || 0) > 0) {
+        this._drawTrexWebBadge(ctx, en, t);
+      }
+    }
+
+    _drawWebBand(ctx, x1, y1, x2, y2, thickness = 9, curve = 0) {
+      const mx = (x1 + x2) * 0.5;
+      const my = (y1 + y2) * 0.5 + curve;
+      ctx.save();
+      ctx.lineCap = 'round';
+      // Bold comic ink outer stroke
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = thickness + 5;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo(mx, my, x2, y2);
+      ctx.stroke();
+
+      // Bright glossy sticky white spiderweb band
+      ctx.strokeStyle = '#f6f9ff';
+      ctx.lineWidth = thickness;
+      ctx.stroke();
+
+      // Visceral Carnage crimson symbiote vein threaded through the silk!
+      ctx.strokeStyle = 'rgba(230, 25, 46, 0.72)';
+      ctx.lineWidth = Math.max(1.8, thickness * 0.25);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo(mx, my + 2.5, x2, y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    _drawSpiderWebPatch(ctx, x, y, rx, ry, spokes = 8) {
+      ctx.save();
+      ctx.translate(x, y);
+      // Translucent sticky white silk backing
+      ctx.fillStyle = 'rgba(245, 250, 255, 0.42)';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Radial spokes
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.6;
+      for (let i = 0; i < spokes; i++) {
+        const a = (Math.PI * 2 * i) / spokes;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * rx, Math.sin(a) * ry);
+        ctx.stroke();
+      }
+      // Concentric scalloped spiderweb rings
+      for (const frac of [0.38, 0.7, 0.96]) {
+        ctx.strokeStyle = frac === 0.7 ? '#ffd6dc' : '#ffffff';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let i = 0; i <= spokes; i++) {
+          const a = (Math.PI * 2 * i) / spokes;
+          const px = Math.cos(a) * rx * frac;
+          const py = Math.sin(a) * ry * frac;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    _drawBanditWebCocoon(ctx, en, t) {
+      const cx = en.x + en.w / 2;
+      const cy = en.y + en.h * 0.52;
+      const bottomY = en.y + en.h;
+      const wiggle = Math.sin(t * 28 + en.id) * 2.2;
+      const rw = en.w * 0.62;
+      const rh = en.h * 0.54;
+
+      ctx.save();
+      ctx.translate(cx + wiggle, 0);
+
+      // Anchor web guy-lines pinning bandit down to the street!
+      if (en.type !== 'drone') {
+        this._drawWebBand(ctx, -rw - 18, bottomY + 2, -rw * 0.55, cy + 8, 5, 4);
+        this._drawWebBand(ctx, rw + 18, bottomY + 2, rw * 0.55, cy + 8, 5, 4);
+      }
+
+      // Sticky spiderweb cocoon net wrapping head-to-toe!
+      this._drawSpiderWebPatch(ctx, 0, cy, rw, rh, 8);
+
+      // Thick crisscrossing straps pinning arms & torso tight
+      this._drawWebBand(ctx, -rw + 2, cy - rh * 0.55, rw - 2, cy - rh * 0.15, 6.5, 5);
+      this._drawWebBand(ctx, rw - 2, cy - rh * 0.5, -rw + 2, cy + rh * 0.18, 6.5, -4);
+      this._drawWebBand(ctx, -rw + 4, cy + rh * 0.25, rw - 4, cy + rh * 0.62, 6, 4);
+      this._drawWebBand(ctx, -rw + 2, cy + rh * 0.55, rw - 2, cy + rh * 0.1, 5.5, -3);
+
+      // Floating mini countdown badge above the webbed bandit!
+      const secs = Math.max(1, Math.ceil(en.webTimer || 0));
+      const by = en.y - 24;
+      ctx.fillStyle = 'rgba(18, 18, 28, 0.9)';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5;
+      roundRect(ctx, -34, by - 12, 68, 22, 11);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = '900 13px "Trebuchet MS", sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`🕸️ ${secs}s`, 0, by - 1);
+
+      ctx.restore();
+    }
+
+    _drawTrexProgressiveWebs(ctx, en, drawW, drawH, t) {
+      // Drawn inside Mecha T-Rex's local sprite space (facing LEFT, feet at y=0, head at y=-435)
+      const stacks = en.webStacks || 0;
+      const locked = (en.webLockTimer || 0) > 0;
+      const pulse = locked ? 1 + Math.sin(t * 14) * 0.025 : 1;
+
+      ctx.save();
+      ctx.scale(pulse, 1);
+
+      // STAGE 1: PÉS PRESOS! (Both colossal robotic claws pinned to the asphalt!)
+      if (stacks >= 1) {
+        // Front foot (-72, -26) & Rear foot (+152, -26)
+        this._drawSpiderWebPatch(ctx, -74, -26, 76, 34, 10);
+        this._drawSpiderWebPatch(ctx, 152, -26, 72, 34, 10);
+        this._drawWebBand(ctx, -195, 2, -40, -48, 10, -8);
+        this._drawWebBand(ctx, -125, -8, 18, -36, 9, 8);
+        this._drawWebBand(ctx, 72, -32, 225, -6, 9, 6);
+        this._drawWebBand(ctx, 130, -52, 255, 2, 10, -8);
+        // Connecting ankle tether across both feet
+        this._drawWebBand(ctx, -35, -24, 125, -24, 11, 10);
+      }
+
+      // STAGE 2: PERNAS PRESAS! (Thick bindings lashing both hydraulic knees & thighs together!)
+      if (stacks >= 2) {
+        this._drawSpiderWebPatch(ctx, -56, -118, 62, 54, 10);
+        this._drawSpiderWebPatch(ctx, 136, -124, 68, 58, 10);
+        this._drawWebBand(ctx, -118, -90, 195, -135, 11, 14);
+        this._drawWebBand(ctx, -110, -158, 188, -82, 11, -12);
+        this._drawWebBand(ctx, -95, -120, 178, -115, 10, 6);
+        this._drawWebBand(ctx, -165, 2, -62, -132, 8, -10);
+        this._drawWebBand(ctx, 230, 2, 150, -135, 8, -10);
+      }
+
+      // STAGE 3: BARRIGA E BRAÇOS PRESOS! (Giant spiderweb blanket over torso & pinning weapon-arms!)
+      if (stacks >= 3) {
+        this._drawSpiderWebPatch(ctx, -15, -230, 135, 76, 12);
+        this._drawWebBand(ctx, -185, -210, 135, -265, 12, 16);
+        this._drawWebBand(ctx, -172, -275, 142, -188, 12, -14);
+        this._drawWebBand(ctx, -150, -178, 115, -218, 11, 10);
+        this._drawWebBand(ctx, -145, -245, 95, -280, 11, -10);
+      }
+
+      // STAGE 4: PESCOÇO E OMBROS PRESOS! (Thick symbiote collar over the glowing cyber-neck!)
+      if (stacks >= 4) {
+        this._drawSpiderWebPatch(ctx, -98, -322, 88, 56, 10);
+        this._drawWebBand(ctx, -190, -305, -8, -352, 12, 12);
+        this._drawWebBand(ctx, -182, -360, 15, -282, 12, -10);
+        this._drawWebBand(ctx, -158, -335, -20, -310, 11, 8);
+        this._drawWebBand(ctx, -198, -285, -62, -372, 10, -8);
+      }
+
+      // STAGE 5: CABEÇA E BOCA LACRADAS! (Heavy web muzzle clamping jaws shut — NO FIRE for 5s!)
+      if (stacks >= 5) {
+        // Long dramatic Gulliver-style anchor cables tying the colossal head down to the street!
+        this._drawWebBand(ctx, -290, 2, -212, -355, 9, -24);
+        this._drawWebBand(ctx, 245, 2, -110, -395, 9, -28);
+
+        // Dense spiderweb net wrapping entire skull & mechanical jaws!
+        this._drawSpiderWebPatch(ctx, -188, -384, 92, 62, 12);
+
+        // Heavy X-crossed MUZZLE STRAPS clamping upper and lower jaws completely shut!
+        this._drawWebBand(ctx, -258, -412, -118, -342, 13, 8);
+        this._drawWebBand(ctx, -252, -344, -124, -424, 13, -8);
+        this._drawWebBand(ctx, -264, -378, -112, -382, 13, 4);
+        this._drawWebBand(ctx, -238, -426, -156, -330, 11, -6);
+      }
+
+      ctx.restore();
+    }
+
+    _drawTrexWebBadge(ctx, en, t) {
+      const cx = en.x + en.w / 2;
+      const by = en.y - 34;
+      const stacks = en.webStacks || 0;
+      const locked = (en.webLockTimer || 0) > 0;
+
+      ctx.save();
+      ctx.translate(cx, by);
+
+      if (locked) {
+        const secs = Math.max(1, Math.ceil(en.webLockTimer));
+        const frac = Math.max(0, Math.min(1, en.webLockTimer / 5.0));
+        const pulse = 1 + Math.sin(t * 14) * 0.04;
+        ctx.scale(pulse, pulse);
+
+        // Bright pulsing lockdown banner above muzzled T-Rex!
+        ctx.fillStyle = '#0f162c';
+        ctx.strokeStyle = '#7ee8ff';
+        ctx.lineWidth = 4;
+        roundRect(ctx, -142, -28, 284, 52, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '900 18px "Trebuchet MS", sans-serif';
+        ctx.fillStyle = '#ffd229';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`🕸️ IMÓVEL! ${secs}s • SEM FOGO!`, 0, -9);
+
+        // Draining 5-second countdown track
+        ctx.fillStyle = '#253152';
+        roundRect(ctx, -116, 7, 232, 10, 5);
+        ctx.fill();
+        ctx.fillStyle = '#21d4fd';
+        roundRect(ctx, -116, 7, Math.max(8, 232 * frac), 10, 5);
+        ctx.fill();
+      } else {
+        // 5-dot progressive spiderweb meter (1/5 .. 4/5)
+        ctx.fillStyle = 'rgba(15, 16, 30, 0.9)';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3.5;
+        roundRect(ctx, -108, -22, 216, 40, 14);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '900 15px "Trebuchet MS", sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`🕸️ ${stacks}/5`, -92, -2);
+
+        for (let i = 0; i < 5; i++) {
+          const filled = i < stacks;
+          const dx = -16 + i * 26;
+          ctx.beginPath();
+          ctx.arc(dx, -2, 8.5, 0, Math.PI * 2);
+          ctx.fillStyle = filled ? '#e6192e' : '#2f334d';
+          ctx.fill();
+          ctx.strokeStyle = filled ? '#ffffff' : '#656c91';
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    _drawProjectile(ctx, pr, t) {
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      ctx.rotate(t * 10);
+
+      if (pr.kind === 'fire') {
+        // Blazing T-Rex Fireball!
+        const ang = Math.atan2(pr.vy, pr.vx);
+        ctx.rotate(-t * 10 + ang);
+        const flicker = 1 + Math.sin(t * 45 + pr.x) * 0.16;
+
+        // Outer glowing heat aura
+        const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, pr.r * 1.9);
+        aura.addColorStop(0, 'rgba(255, 190, 40, 0.7)');
+        aura.addColorStop(1, 'rgba(255, 50, 0, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, pr.r * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sweeping Flame Tail + Teardrop Body
+        ctx.fillStyle = pr.friendly ? '#e6192e' : '#ff4d00';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(pr.r * 1.15, 0);
+        ctx.quadraticCurveTo(0, -pr.r * 1.15 * flicker, -pr.r * 2.1, 0);
+        ctx.quadraticCurveTo(0, pr.r * 1.15 * flicker, pr.r * 1.15, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Bright Yellow Inner Flame
+        ctx.fillStyle = '#ffd229';
+        ctx.beginPath();
+        ctx.ellipse(2, 0, pr.r * 0.68, pr.r * 0.54, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // White-hot core
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(4, 0, pr.r * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pr.kind === 'handweb') {
+        // Carnage's Hand-Shot Sticky Symbiote Spider-Web Net Projectile!
+        ctx.rotate(-t * 10);
+        const ang = Math.atan2(pr.vy, pr.vx);
+        const elapsed = (pr.maxLife || 1.4) - pr.life;
+
+        // Trailing sticky silk strand connecting straight back to Carnage's hands at launch!
+        ctx.save();
+        ctx.lineCap = 'round';
+        let tx = -Math.cos(ang) * 72;
+        let ty = -Math.sin(ang) * 72;
+        if (elapsed < 0.16 && typeof pr.originX === 'number') {
+          tx = pr.originX - pr.x;
+          ty = pr.originY - pr.y;
+        }
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4.2;
+        ctx.stroke();
+
+        ctx.strokeStyle = '#e6192e';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(tx * 0.5, ty * 0.5 + 4, tx, ty);
+        ctx.stroke();
+        ctx.restore();
+
+        // Spinning Symbiote Spider-Web Net Glob!
+        ctx.rotate(t * 14);
+        const r = pr.r || 18;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 8 spiderweb radial spokes
+        ctx.strokeStyle = '#2a2d40';
+        ctx.lineWidth = 1.8;
+        for (let k = 0; k < 8; k++) {
+          const sa = (Math.PI * 2 * k) / 8;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(sa) * (r - 2), Math.sin(sa) * (r - 2));
+          ctx.stroke();
+        }
+        // Inner crimson Carnage symbiote ring
+        ctx.strokeStyle = '#e6192e';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.54, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (pr.kind === 'web') {
+        // Bouncy Spider-Man Web Ball!
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, pr.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+
+        // Web crisscross lines
+        ctx.strokeStyle = '#9db4d9';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-pr.r + 3, 0);
+        ctx.lineTo(pr.r - 3, 0);
+        ctx.moveTo(0, -pr.r + 3);
+        ctx.lineTo(0, pr.r - 3);
+        ctx.stroke();
+      } else {
+        // Cartoon Foam Orb (turns crimson if deflected by Carnage!)
+        ctx.fillStyle = pr.friendly ? '#ff2a44' : '#21d4fd';
+        ctx.beginPath();
+        ctx.arc(0, 0, pr.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-3, -3, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _drawSpiderBoss(ctx, boss, t) {
+      ctx.save();
+      const cx = boss.x + boss.w / 2;
+      const cy = boss.y + boss.h / 2;
+      const breathe = Math.sin(t * 4.2);
+
+      // Web line when Spider-Man is swinging across the arena!
+      if (boss.state === 'swing') {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 18);
+        ctx.lineTo(boss.swingAnchorX, 30);
+        ctx.stroke();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      ctx.translate(cx, boss.y + boss.h);
+      if (boss.hitFlash > 0 && Math.floor(boss.hitFlash * 20) % 2 === 0) {
+        ctx.globalAlpha = 0.65;
+      }
+
+      const bScale = 1.36;
+      ctx.scale(boss.facing * bScale * (boss.scaleX || 1), bScale * (boss.scaleY || 1));
+
+      const drawSuitSeg = (x1, y1, x2, y2, r1, r2, color) => {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const mx = (x1 + x2) * 0.5;
+        const my = (y1 + y2) * 0.5;
+        const mr = (r1 + r2) * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(x1 + nx * r1, y1 + ny * r1);
+        ctx.quadraticCurveTo(mx + nx * mr, my + ny * mr, x2 + nx * r2, y2 + ny * r2);
+        ctx.arc(x2, y2, r2, Math.atan2(ny, nx), Math.atan2(-ny, -nx), false);
+        ctx.quadraticCurveTo(mx - nx * mr, my - ny * mr, x1 - nx * r1, y1 - ny * r1);
+        ctx.arc(x1, y1, r1, Math.atan2(-ny, -nx), Math.atan2(ny, nx), false);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+      };
+
+      const swing = boss.state === 'swing';
+      const pelvY = swing ? -42 : -36 + breathe * 1.4;
+      const shX = 4;
+      const shY = pelvY - 26;
+
+      // Back Leg (Royal Blue thigh + Red Boot)
+      drawSuitSeg(-5, pelvY + 2, swing ? -14 : -15, swing ? -24 : -18, 6.8, 5.2, '#1444b8');
+      drawSuitSeg(swing ? -14 : -15, swing ? -24 : -18, swing ? -22 : -20, swing ? -8 : -3, 5.2, 3.8, '#c91c22');
+
+      // Back Arm
+      drawSuitSeg(shX - 6, shY + 3, shX - 16, shY + 14, 5.2, 4.2, '#1444b8');
+      drawSuitSeg(shX - 16, shY + 14, shX - 12, shY + 24, 4.2, 3.5, '#c91c22');
+
+      // Athletic V-Tapered Superhero Torso
+      ctx.beginPath();
+      ctx.moveTo(-9, pelvY + 3);
+      ctx.quadraticCurveTo(-13, pelvY - 12, shX - 15, shY + 2);
+      ctx.quadraticCurveTo(shX, shY - 5, shX + 15, shY + 2);
+      ctx.quadraticCurveTo(13, pelvY - 10, 9, pelvY + 3);
+      ctx.closePath();
+      ctx.fillStyle = '#1b56db';
+      ctx.fill();
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      // Red Chest & Belt Panel
+      ctx.beginPath();
+      ctx.moveTo(-5, pelvY + 3);
+      ctx.lineTo(-9, shY + 1);
+      ctx.lineTo(shX + 11, shY + 1);
+      ctx.lineTo(7, pelvY + 3);
+      ctx.closePath();
+      ctx.fillStyle = '#e62429';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // Classic Black Spider Emblem on Chest
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.arc(shX + 1, pelvY - 13, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      for (let s = -1; s <= 1; s += 2) {
+        ctx.beginPath();
+        ctx.moveTo(shX + 1, pelvY - 13); ctx.lineTo(shX + 1 + s * 7.5, pelvY - 17);
+        ctx.moveTo(shX + 1, pelvY - 13); ctx.lineTo(shX + 1 + s * 8, pelvY - 12);
+        ctx.moveTo(shX + 1, pelvY - 13); ctx.lineTo(shX + 1 + s * 7, pelvY - 7);
+        ctx.stroke();
+      }
+
+      // Front Leg
+      drawSuitSeg(5, pelvY + 2, swing ? 16 : 16, swing ? -27 : -19, 7.0, 5.4, '#1b56db');
+      drawSuitSeg(swing ? 16 : 16, swing ? -27 : -19, swing ? 8 : 15, swing ? -12 : -3, 5.4, 3.8, '#e62429');
+
+      // Athletic Spider-Man Head
+      const hx = shX + 3;
+      const hy = shY - 11;
+      ctx.beginPath();
+      ctx.ellipse(hx, hy, 11.5, 14, 0.08, 0, Math.PI * 2);
+      ctx.fillStyle = '#e62429';
+      ctx.fill();
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      // Subtle Web Lines on Mask
+      ctx.strokeStyle = 'rgba(18, 18, 26, 0.34)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(hx, hy - 14); ctx.lineTo(hx, hy + 13);
+      ctx.moveTo(hx - 11, hy - 2); ctx.lineTo(hx + 11, hy - 2);
+      ctx.stroke();
+
+      // Expressive Big White Comic Spider-Man Lenses
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(hx + 2, hy - 2);
+      ctx.quadraticCurveTo(hx + 7, hy - 11, hx + 11.5, hy - 5);
+      ctx.quadraticCurveTo(hx + 9.5, hy + 2, hx + 2, hy + 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(hx - 1, hy - 2);
+      ctx.quadraticCurveTo(hx - 6, hy - 10, hx - 9.5, hy - 4);
+      ctx.quadraticCurveTo(hx - 8, hy + 2, hx - 1, hy + 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Front Arm (Web-Shooting Pose!)
+      const fx = boss.state === 'throw' ? shX + 26 : (swing ? shX + 18 : shX + 18);
+      const fy = boss.state === 'throw' ? shY + 2 : (swing ? shY - 18 : shY + 12);
+      drawSuitSeg(shX + 6, shY + 3, (shX + fx) * 0.5 + 2, (shY + fy) * 0.5 + 4, 5.4, 4.4, '#1b56db');
+      drawSuitSeg((shX + fx) * 0.5 + 2, (shY + fy) * 0.5 + 4, fx, fy, 4.5, 3.6, '#e62429');
+
+      // Circling Dizzy Stars when resting (clear cue for kids!)
+      if (boss.state === 'rest') {
+        for (let k = 0; k < 3; k++) {
+          const ang = t * 5 + (k * Math.PI * 2) / 3;
+          const sx = hx + Math.cos(ang) * 24;
+          const sy = hy - 22 + Math.sin(ang) * 7;
+          drawStarShape(ctx, sx, sy, 5, 7, 3.5);
+          ctx.fillStyle = '#ffd229';
+          ctx.fill();
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = INK;
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+
+      // Comic Speech Bubble above Spider-Man!
+      if (boss.speech && boss.speechTimer > 0) {
+        ctx.save();
+        ctx.font = '900 14px "Trebuchet MS", sans-serif';
+        const tw = ctx.measureText(boss.speech).width;
+        const bw = Math.max(100, tw + 26);
+        const bh = 32;
+        const bx = cx - bw / 2;
+        const by = boss.y - 54;
+
+        roundRect(ctx, bx, by, bw, bh, 12);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(cx - 7, by + bh - 1);
+        ctx.lineTo(cx + 7, by + bh - 1);
+        ctx.lineTo(cx, by + bh + 10);
+        ctx.closePath();
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = INK;
+        ctx.textAlign = 'center';
+        ctx.fillText(boss.speech, cx, by + 21);
+        ctx.restore();
+      }
+    }
+
+    _drawMegaExplosion(ctx, exp, t) {
+      const elapsed = exp.maxLife - exp.life;
+      const prog = Math.max(0, Math.min(1, elapsed / exp.maxLife));
+
+      ctx.save();
+      ctx.translate(exp.x, exp.y);
+
+      // 1. Blinding EMP White-Cyan Core Flash (0..0.28)
+      if (prog < 0.35) {
+        const flashAlpha = (1 - prog / 0.35) * 0.85;
+        const flashR = 80 + prog * 480;
+        const fg = ctx.createRadialGradient(0, 0, 10, 0, 0, flashR);
+        fg.addColorStop(0, `rgba(255, 255, 255, ${flashAlpha})`);
+        fg.addColorStop(0.45, `rgba(126, 232, 255, ${flashAlpha * 0.85})`);
+        fg.addColorStop(0.8, `rgba(255, 110, 20, ${flashAlpha * 0.5})`);
+        fg.addColorStop(1, 'rgba(255, 50, 0, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(0, 0, flashR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. Three Expanding Concentric Shockwave Rings (Cyan Plasma, Gold Fire, Crimson Blast!)
+      const rings = [
+        { delay: 0.0, maxR: 420, color: '#21d4fd', width: 14 },
+        { delay: 0.08, maxR: 360, color: '#ffd229', width: 12 },
+        { delay: 0.16, maxR: 300, color: '#ff3a4d', width: 10 }
+      ];
+      for (const r of rings) {
+        const rp = (prog - r.delay) / (1 - r.delay);
+        if (rp <= 0 || rp >= 1) continue;
+        const ease = 1 - Math.pow(1 - rp, 3);
+        const rad = 25 + ease * r.maxR;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (1 - rp) * 0.9);
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = r.width * (1 - rp * 0.65);
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. Staggered Billowing Comic Fireball Plumes across the Mecha's colossal frame!
+      for (const puff of exp.puffs) {
+        const pp = (elapsed - puff.delay) / puff.dur;
+        if (pp <= 0 || pp >= 1) continue;
+        const grow = pp < 0.3 ? (pp / 0.3) : (1 + (pp - 0.3) * 0.35);
+        const alpha = pp > 0.6 ? (1 - (pp - 0.6) / 0.4) : 1;
+        const rad = puff.r * grow;
+        const px = puff.ox;
+        const py = puff.oy - pp * 46;
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, alpha);
+        // Dark smoke comic outline cloud
+        ctx.fillStyle = pp > 0.55 ? '#262335' : '#ff4d00';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(px, py, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Bright golden-yellow fiery heart
+        if (pp < 0.72) {
+          ctx.fillStyle = '#ffd229';
+          ctx.beginPath();
+          ctx.arc(px - rad * 0.12, py - rad * 0.12, rad * 0.66, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // White-hot flash center
+        if (pp < 0.38) {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(px, py, rad * 0.36, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    _drawParticle(ctx, pt) {
+      const alpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(pt.rot || 0);
+
+      if (pt.shape === 'star') {
+        drawStarShape(ctx, 0, 0, 5, pt.size, pt.size * 0.45);
+        ctx.fillStyle = pt.color;
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+      } else if (pt.shape === 'confetti') {
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(-pt.size, -pt.size * 0.5, pt.size * 2, pt.size);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(-pt.size, -pt.size * 0.5, pt.size * 2, pt.size);
+      } else {
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        if (pt.outline) {
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = INK;
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    _drawComicPopup(ctx, pop) {
+      const progress = 1 - pop.life / pop.maxLife;
+      const scale = progress < 0.2 ? 0.5 + (progress / 0.2) * 0.65 : 1.15 - progress * 0.15;
+      const alpha = pop.life < 0.25 ? pop.life / 0.25 : 1;
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.translate(pop.x, pop.y);
+      ctx.scale(scale, scale);
+      ctx.rotate(pop.rot || -0.08);
+
+      // Jagged starburst behind comic word
+      drawStarShape(ctx, 0, 0, 9, pop.burstR || 34, (pop.burstR || 34) * 0.62);
+      ctx.fillStyle = pop.bg || '#ffd229';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      ctx.font = '900 18px "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = INK;
+      ctx.strokeText(pop.text, 0, 1);
+      ctx.fillStyle = pop.color || '#ffffff';
+      ctx.fillText(pop.text, 0, 1);
+      ctx.restore();
+    }
+  }
+
+  window.CarnageGame.Renderer = Renderer;
+})();
