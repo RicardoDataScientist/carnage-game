@@ -39,6 +39,15 @@ html, body {
   overflow: hidden;
 }
 
+#game-shell:fullscreen,
+#game-shell:-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  background: #090914;
+}
+
 #game-canvas {
   display: block;
   width: 100%;
@@ -140,6 +149,23 @@ html, body {
 
 .comic-icon-btn:active {
   transform: translate(2px, 2px);
+}
+
+.comic-icon-btn.is-fullscreen {
+  background: var(--comic-cyan);
+  color: var(--ink);
+}
+
+.fs-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 18px;
+  font-size: 0.96rem;
+}
+
+.fs-menu-btn.is-fullscreen {
+  background: var(--comic-cyan);
 }
 
 /* HUD */

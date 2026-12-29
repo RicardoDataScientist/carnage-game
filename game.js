@@ -24,6 +24,7 @@
 
       // UI Elements
       this.ui = {
+        gameShell: document.getElementById('game-shell'),
         hud: document.getElementById('hud'),
         hearts: document.getElementById('hud-hearts'),
         superFill: document.getElementById('hud-super-fill'),
@@ -65,6 +66,9 @@
         btnResultRetry: document.getElementById('btn-result-retry'),
         btnMute: document.getElementById('btn-mute'),
         btnTouchToggle: document.getElementById('btn-touch-toggle'),
+        btnFullscreen: document.getElementById('btn-fullscreen'),
+        btnMenuFullscreen: document.getElementById('btn-menu-fullscreen'),
+        menuFsLabel: document.getElementById('menu-fs-label'),
         touchControls: document.getElementById('touch-controls'),
         touchGrapple: document.getElementById('touch-grapple'),
         touchSuper: document.getElementById('touch-super')
@@ -214,10 +218,25 @@
         }
       });
 
-      this.ui.btnTouchToggle.addEventListener('click', () => {
+      this.ui.btnTouchToggle.addEventListener('click', (e) => {
+        e.currentTarget.blur();
         this.touchVisible = !this.touchVisible;
         this._syncTouchVisibility();
       });
+
+      const handleFullscreenClick = (e) => {
+        e.currentTarget.blur();
+        this.toggleFullscreen();
+      };
+      if (this.ui.btnFullscreen) {
+        this.ui.btnFullscreen.addEventListener('click', handleFullscreenClick);
+      }
+      if (this.ui.btnMenuFullscreen) {
+        this.ui.btnMenuFullscreen.addEventListener('click', handleFullscreenClick);
+      }
+      document.addEventListener('fullscreenchange', () => this._syncFullscreenUI());
+      document.addEventListener('webkitfullscreenchange', () => this._syncFullscreenUI());
+      this._syncFullscreenUI();
 
       this.ui.btnResultNext.addEventListener('click', () => {
         if (this.ui.btnResultNext.dataset.action === 'checkpoint') {
@@ -671,6 +690,54 @@
         const showDock = this.mode === 'playing' && !this.touchVisible;
         this.ui.keycapDock.classList.toggle('hidden', !showDock);
       }
+    }
+
+    _isFullscreen() {
+      return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    _syncFullscreenUI() {
+      const active = this._isFullscreen();
+      const buttons = [this.ui.btnFullscreen, this.ui.btnMenuFullscreen].filter(Boolean);
+      for (const btn of buttons) {
+        btn.classList.toggle('is-fullscreen', active);
+        const enterIco = btn.querySelector('.fs-enter');
+        const exitIco = btn.querySelector('.fs-exit');
+        if (enterIco) enterIco.classList.toggle('hidden', active);
+        if (exitIco) exitIco.classList.toggle('hidden', !active);
+      }
+      if (this.ui.btnFullscreen) {
+        this.ui.btnFullscreen.title = active ? 'Sair da Tela Cheia (Esc)' : 'Modo Tela Cheia';
+      }
+      if (this.ui.menuFsLabel) {
+        this.ui.menuFsLabel.textContent = active ? 'SAIR TELA CHEIA' : 'TELA CHEIA';
+      }
+    }
+
+    toggleFullscreen() {
+      const target = this.ui.gameShell || document.documentElement;
+      try {
+        if (!this._isFullscreen()) {
+          const req = target.requestFullscreen || target.webkitRequestFullscreen;
+          if (req) {
+            const p = req.call(target);
+            if (p && typeof p.catch === 'function') {
+              p.catch(() => this.showToast('🖥️ Seu navegador bloqueou a tela cheia — tente F11!', 2.4));
+            }
+          } else {
+            this.showToast('🖥️ Use F11 para ativar a tela cheia neste navegador!', 2.4);
+          }
+        } else {
+          const exit = document.exitFullscreen || document.webkitExitFullscreen;
+          if (exit) {
+            const p = exit.call(document);
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          }
+        }
+      } catch (err) {
+        this.showToast('🖥️ Use F11 para alternar tela cheia!', 2.4);
+      }
+      this.sound.orb();
     }
 
     showToast(text, duration = 2.6) {
