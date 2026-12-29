@@ -227,6 +227,9 @@
             this._drawTendrilStorm(ctx, state.player, t);
           }
           this._drawCarnage(ctx, state.player, t);
+          if ((state.player.frozenTimer || 0) > 0) {
+            this._drawPlayerIceBlock(ctx, state.player, t);
+          }
         }
 
         // Epic Multi-Wave Mecha Explosions!
@@ -260,6 +263,15 @@
         grad.addColorStop(0, isLaser ? 'rgba(0, 180, 255, 0)' : 'rgba(255, 50, 70, 0)');
         grad.addColorStop(1, isLaser ? `rgba(0, 195, 255, ${pulse})` : `rgba(255, 210, 41, ${pulse})`);
         ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // Icy Frost Vignette around screen edges while Player is Frozen by Ice Queen!
+      if (state.player && (state.player.frozenTimer || 0) > 0) {
+        const fg = ctx.createRadialGradient(W / 2, H / 2, W * 0.25, W / 2, H / 2, W * 0.68);
+        fg.addColorStop(0, 'rgba(126, 232, 255, 0)');
+        fg.addColorStop(1, 'rgba(95, 215, 255, 0.42)');
+        ctx.fillStyle = fg;
         ctx.fillRect(0, 0, W, H);
       }
 
@@ -4126,12 +4138,519 @@
         }
 
         ctx.restore();
+      } else if (en.type === 'ice_wolf') {
+        // =====================================================
+        // 🐺 LOBO DO GELO KAIJU (Colossal Frost Dire-Wolf Titan!)
+        // =====================================================
+        const isWebLocked = (en.webLockTimer || 0) > 0;
+        const stride = (en.charge > 0 || isWebLocked) ? 0 : Math.sin(t * 5.2 + en.id);
+        const bob = Math.abs(stride) * 10;
+        const flipX = (en.dir || -1) === -1 ? 1 : -1;
+
+        ctx.translate(cx, bottomY);
+        ctx.fillStyle = 'rgba(10, 26, 48, 0.5)';
+        ctx.beginPath();
+        ctx.ellipse(0, 3, 200, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Swirling Frost Aura
+        const wAura = ctx.createRadialGradient(0, -175 - bob, 20, 0, -175 - bob, 235);
+        wAura.addColorStop(0, en.charge > 0 ? 'rgba(140, 245, 255, 0.48)' : 'rgba(56, 189, 248, 0.25)');
+        wAura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = wAura;
+        ctx.beginPath();
+        ctx.arc(0, -175 - bob, 235, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        const shakeX = flash ? (Math.random() - 0.5) * 10 : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0);
+        ctx.translate(shakeX, -bob);
+        ctx.scale(flipX * (flash ? 1.03 : 1), flash ? 0.97 : 1);
+
+        // Giant Bushy Crystal-Ice Wolf Tail whipping behind!
+        const tailWag = isWebLocked ? 0 : Math.sin(t * 5.5 + en.id) * 16;
+        ctx.fillStyle = '#9be8ff';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(118, -175);
+        ctx.quadraticCurveTo(215, -245 + tailWag, 245, -160 + tailWag);
+        ctx.quadraticCurveTo(205, -125 + tailWag, 128, -135);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Muscular Frosted Back & Front Legs with Giant Ice Claws!
+        const legs = [
+          { x: -102, off: stride * 18, col: '#58b4e3' },
+          { x: 96,   off: -stride * 18, col: '#58b4e3' },
+          { x: -64,  off: -stride * 18, col: '#b8efff' },
+          { x: 132,  off: stride * 18, col: '#b8efff' }
+        ];
+        for (const lg of legs) {
+          ctx.fillStyle = flash ? '#ffffff' : lg.col;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 6;
+          roundRect(ctx, lg.x - 28 + lg.off * 0.4, -148, 56, 145, 20);
+          ctx.fill();
+          ctx.stroke();
+          // Razor frost claws at paw tip
+          ctx.fillStyle = '#e0fbff';
+          ctx.beginPath();
+          ctx.moveTo(lg.x - 28 + lg.off * 0.4, -8);
+          ctx.lineTo(lg.x - 46 + lg.off * 0.4, -2);
+          ctx.lineTo(lg.x - 16 + lg.off * 0.4, -2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Massive Furred Frost-Wolf Torso!
+        ctx.fillStyle = flash ? '#ffffff' : '#6ecbf5';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.ellipse(14, -182, 152, 86, -0.06, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Snow-White Shaggy Chest Ruff
+        ctx.fillStyle = '#e6fbff';
+        ctx.beginPath();
+        ctx.ellipse(-78, -186, 76, 68, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Translucent Crystal-Ice Spine Spikes running down his back & mane!
+        ctx.fillStyle = '#7ee8ff';
+        for (const [sx, sy, sh, rot] of [
+          [-75, -264, 72, -0.45],
+          [-26, -278, 86, -0.2],
+          [32, -268, 76, 0.1],
+          [88, -252, 62, 0.35]
+        ]) {
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(rot);
+          ctx.beginPath();
+          ctx.moveTo(-22, 22); ctx.lineTo(0, -sh); ctx.lineTo(22, 22); ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Fierce Towering Dire-Wolf Head (facing LEFT in local space!)
+        ctx.fillStyle = flash ? '#ffffff' : '#8fdcff';
+        ctx.beginPath();
+        ctx.ellipse(-132, -242, 76, 56, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Pointed Frost Ears
+        for (const [ex, ey] of [[-110, -288], [-82, -282]]) {
+          ctx.fillStyle = '#4ba6d9';
+          ctx.beginPath();
+          ctx.moveTo(ex - 20, ey + 14); ctx.lineTo(ex + 6, ey - 54); ctx.lineTo(ex + 22, ey + 16);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Snarling Wolf Snout & Glowing Cyan Ice Breath Charge!
+        ctx.fillStyle = '#d4f6ff';
+        roundRect(ctx, -238, -256, 98, 40, 14);
+        ctx.fill();
+        ctx.stroke();
+        // Lower Jaw opening when howling/shooting!
+        ctx.fillStyle = '#122640';
+        roundRect(ctx, -232, -220, 86, 26 + (en.charge || 0) * 18, 10);
+        ctx.fill();
+        ctx.stroke();
+        // Sharp White Wolf Fangs
+        ctx.fillStyle = '#ffffff';
+        for (let k = 0; k < 4; k++) {
+          const fx = -224 + k * 19;
+          ctx.beginPath();
+          ctx.moveTo(fx, -220); ctx.lineTo(fx + 6, -200); ctx.lineTo(fx + 12, -220);
+          ctx.fill();
+        }
+        // Glowing Electric-Ice Eye!
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(-168, -262); ctx.lineTo(-132, -252); ctx.lineTo(-158, -242); ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        if ((en.charge || 0) > 0.08) {
+          const cr = 18 + en.charge * 44;
+          const cg = ctx.createRadialGradient(-226, -214, 4, -226, -214, cr);
+          cg.addColorStop(0, '#ffffff');
+          cg.addColorStop(0.5, '#7ee8ff');
+          cg.addColorStop(1, 'rgba(0, 180, 255, 0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.arc(-226, -214, cr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if ((en.webStacks || 0) > 0) {
+          this._drawTrexProgressiveWebs(ctx, en, 440, 355, t);
+        }
+
+        ctx.restore();
+      } else if (en.type === 'red_dragon') {
+        // =====================================================
+        // 🐉 DRAGÃO VERMELHO VOADOR KAIJU (Colossal Flying Dragon!)
+        // =====================================================
+        const isWebLocked = (en.webLockTimer || 0) > 0;
+        const flap = isWebLocked ? 0.2 : Math.sin(t * 7.2 + en.id);
+        const flipX = (en.dir || -1) === -1 ? 1 : -1;
+
+        ctx.translate(cx, bottomY);
+        ctx.save();
+        const shakeX = flash ? (Math.random() - 0.5) * 10 : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0);
+        ctx.translate(shakeX, 0);
+        ctx.scale(flipX * (flash ? 1.03 : 1), flash ? 0.97 : 1);
+
+        // Fiery Red Aerial Aura behind Dragon
+        const dAura = ctx.createRadialGradient(0, -170, 20, 0, -170, 245);
+        dAura.addColorStop(0, 'rgba(255, 80, 20, 0.34)');
+        dAura.addColorStop(1, 'rgba(255, 40, 0, 0)');
+        ctx.fillStyle = dAura;
+        ctx.beginPath();
+        ctx.arc(0, -170, 245, 0, Math.PI * 2);
+        ctx.fill();
+
+        // HUGE Back Bat-Dragon Wing!
+        const wyBack = -225 + flap * 95;
+        ctx.fillStyle = '#8e0b1a';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(12, -195);
+        ctx.lineTo(135, wyBack - 95);
+        ctx.lineTo(255, wyBack - 25);
+        ctx.quadraticCurveTo(180, wyBack + 28, 145, wyBack + 75);
+        ctx.quadraticCurveTo(90, wyBack + 25, 35, -145);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Sweeping Barbed Dragon Tail!
+        const tailSway = isWebLocked ? 0 : Math.sin(t * 5 + en.id) * 22;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 34;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(95, -138);
+        ctx.quadraticCurveTo(190, -110 + tailSway, 265, -165 - tailSway);
+        ctx.stroke();
+        ctx.strokeStyle = flash ? '#ffffff' : '#d61426';
+        ctx.lineWidth = 22;
+        ctx.stroke();
+        // Golden spear tip on tail
+        ctx.fillStyle = '#ffd229';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(252, -178 - tailSway);
+        ctx.lineTo(298, -174 - tailSway);
+        ctx.lineTo(260, -148 - tailSway);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Dangling Armored Dragon Claws!
+        ctx.fillStyle = '#a80f1e';
+        for (const [cxp, cyp] of [[-58, -68], [46, -64]]) {
+          roundRect(ctx, cxp - 22, cyp - 42, 44, 62, 16);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Massive Crimson Dragon Torso + Golden Armored Belly Plates!
+        ctx.fillStyle = flash ? '#ffffff' : '#e0162b';
+        ctx.beginPath();
+        ctx.ellipse(8, -155, 132, 76, -0.14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Golden belly scales
+        ctx.fillStyle = '#ffd229';
+        ctx.beginPath();
+        ctx.ellipse(-6, -122, 92, 34, -0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // HUGE Front Crimson-and-Gold Flapping Dragon Wing!
+        const wyFront = -235 + flap * 115;
+        ctx.fillStyle = '#c81022';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(-18, -192);
+        ctx.lineTo(72, wyFront - 110);
+        ctx.lineTo(215, wyFront - 38);
+        ctx.quadraticCurveTo(138, wyFront + 22, 108, wyFront + 76);
+        ctx.quadraticCurveTo(52, wyFront + 26, -4, -142);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Golden wing membrane rib lines
+        ctx.strokeStyle = '#ff9900';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(72, wyFront - 102); ctx.lineTo(106, wyFront + 62);
+        ctx.moveTo(72, wyFront - 102); ctx.lineTo(188, wyFront - 34);
+        ctx.stroke();
+
+        // Long Sweeping Neck & Horned Crimson Dragon Head (facing LEFT!)
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 64;
+        ctx.beginPath();
+        ctx.moveTo(-78, -172);
+        ctx.quadraticCurveTo(-132, -230, -168, -242);
+        ctx.stroke();
+        ctx.strokeStyle = flash ? '#ffffff' : '#e0162b';
+        ctx.lineWidth = 50;
+        ctx.stroke();
+
+        // Curved Obsidian Dragon Horns!
+        ctx.fillStyle = '#181824';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 5;
+        for (const [hx, hy, rot] of [[-138, -276, 0.35], [-114, -270, 0.55]]) {
+          ctx.save();
+          ctx.translate(hx, hy);
+          ctx.rotate(rot);
+          ctx.beginPath();
+          ctx.moveTo(-14, 14); ctx.lineTo(12, -62); ctx.lineTo(20, 14); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+
+        // Roaring Dragon Skull & Blazing Jaws!
+        ctx.fillStyle = flash ? '#ffffff' : '#e6192e';
+        roundRect(ctx, -264, -278, 122, 54, 18);
+        ctx.fill();
+        ctx.stroke();
+        // Lower Jaw
+        ctx.fillStyle = '#24080e';
+        roundRect(ctx, -258, -228, 102, 28 + (en.charge || 0) * 18, 10);
+        ctx.fill();
+        ctx.stroke();
+        // Fangs
+        ctx.fillStyle = '#ffffff';
+        for (let k = 0; k < 4; k++) {
+          const fx = -248 + k * 22;
+          ctx.beginPath();
+          ctx.moveTo(fx, -228); ctx.lineTo(fx + 7, -206); ctx.lineTo(fx + 14, -228);
+          ctx.fill();
+        }
+        // Blazing Golden Dragon Eye!
+        ctx.fillStyle = '#ffd229';
+        ctx.beginPath();
+        ctx.moveTo(-195, -266); ctx.lineTo(-156, -256); ctx.lineTo(-186, -244); ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Blazing Fire Charge inside Dragon Jaws!
+        if ((en.charge || 0) > 0.08 && !isWebLocked) {
+          const fr = 22 + en.charge * 52;
+          const fg = ctx.createRadialGradient(-252, -218, 5, -252, -218, fr);
+          fg.addColorStop(0, '#ffffff');
+          fg.addColorStop(0.4, '#ffd229');
+          fg.addColorStop(0.75, '#ff4d00');
+          fg.addColorStop(1, 'rgba(255, 50, 0, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(-252, -218, fr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if ((en.webStacks || 0) > 0) {
+          this._drawTrexProgressiveWebs(ctx, en, 450, 340, t);
+        }
+
+        ctx.restore();
+      } else if (en.type === 'ice_queen') {
+        // =====================================================
+        // 👑❄️ ICE QUEEN KAIJU (Colossal Frost Empress — Freezes Player 2s!)
+        // =====================================================
+        const isWebLocked = (en.webLockTimer || 0) > 0;
+        const hover = isWebLocked ? 0 : Math.sin(t * 2.6 + en.id) * 14;
+        const flipX = (en.dir || -1) === -1 ? 1 : -1;
+
+        ctx.translate(cx, bottomY);
+
+        // Swirling Blizzard Frost Vortex under Her Ice Gown!
+        const vGrad = ctx.createRadialGradient(0, -14, 15, 0, -14, 195);
+        vGrad.addColorStop(0, 'rgba(220, 252, 255, 0.72)');
+        vGrad.addColorStop(0.6, 'rgba(33, 212, 253, 0.35)');
+        vGrad.addColorStop(1, 'rgba(33, 212, 253, 0)');
+        ctx.fillStyle = vGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, -8, 195, 36, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        const shakeX = flash ? (Math.random() - 0.5) * 10 : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0);
+        ctx.translate(shakeX, hover);
+        ctx.scale(flipX * (flash ? 1.03 : 1), flash ? 0.97 : 1);
+
+        // Flowing Shimmering Glacier Cloak behind Her!
+        ctx.fillStyle = '#0f6ba8';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(-45, -295);
+        ctx.lineTo(138, -28);
+        ctx.lineTo(62, -10);
+        ctx.lineTo(18, -32);
+        ctx.lineTo(-125, -18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Towering Crystalline Ice Gown (with jagged icicle hem!)
+        const gownGrad = ctx.createLinearGradient(0, -305, 0, -16);
+        gownGrad.addColorStop(0, flash ? '#ffffff' : '#b5f3ff');
+        gownGrad.addColorStop(0.5, flash ? '#ffffff' : '#38bdf8');
+        gownGrad.addColorStop(1, '#0284c7');
+        ctx.fillStyle = gownGrad;
+        ctx.beginPath();
+        ctx.moveTo(-46, -292);
+        ctx.lineTo(48, -292);
+        ctx.lineTo(108, -24);
+        ctx.lineTo(62, -46);
+        ctx.lineTo(24, -14);
+        ctx.lineTo(-18, -42);
+        ctx.lineTo(-64, -14);
+        ctx.lineTo(-108, -32);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Sharp Crystal Shoulder Pauldrons!
+        ctx.fillStyle = '#d9fbff';
+        for (const [sx, dirS] of [[-58, -1], [58, 1]]) {
+          ctx.beginPath();
+          ctx.moveTo(sx - dirS * 14, -278);
+          ctx.lineTo(sx + dirS * 54, -324);
+          ctx.lineTo(sx + dirS * 24, -252);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Regal Frost Empress Head + Pale Ice Face + Glowing Cyan Eyes!
+        ctx.fillStyle = flash ? '#ffffff' : '#d8f6ff';
+        ctx.beginPath();
+        ctx.ellipse(-6, -342, 46, 52, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Flowing White-Cyan Frozen Hair Sweeping Back
+        ctx.fillStyle = '#8ee8ff';
+        ctx.beginPath();
+        ctx.moveTo(-24, -384);
+        ctx.quadraticCurveTo(64, -395, 86, -285);
+        ctx.quadraticCurveTo(38, -275, 22, -335);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Jagged Diamond-Ice Royal Crown!
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(-52, -372);
+        ctx.lineTo(-44, -426);
+        ctx.lineTo(-22, -392);
+        ctx.lineTo(-4, -448);
+        ctx.lineTo(16, -392);
+        ctx.lineTo(38, -424);
+        ctx.lineTo(44, -372);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing Luminous Ice-Blue Eyes & Regal Smirk
+        ctx.fillStyle = '#00e5ff';
+        ctx.beginPath();
+        ctx.ellipse(-28, -346, 11, 7, -0.1, 0, Math.PI * 2);
+        ctx.ellipse(4, -346, 11, 7, 0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(-14, -322, 14, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+
+        // Outstretched Arm Wielding Her GIANT CRYSTAL FROST SCEPTER!
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 24;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-42, -268);
+        ctx.lineTo(-116, -242);
+        ctx.stroke();
+        ctx.strokeStyle = '#b5f3ff';
+        ctx.lineWidth = 14;
+        ctx.stroke();
+
+        // Crystal Scepter Staff + Spinning Glowing Snowflake-Diamond Orb!
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.moveTo(-112, -72);
+        ctx.lineTo(-124, -342);
+        ctx.stroke();
+        ctx.strokeStyle = '#7ee8ff';
+        ctx.lineWidth = 7;
+        ctx.stroke();
+
+        const orbX = -126;
+        const orbY = -358;
+        const orbR = 32 + (en.charge || 0) * 34;
+        const og = ctx.createRadialGradient(orbX, orbY, 4, orbX, orbY, orbR * 1.6);
+        og.addColorStop(0, '#ffffff');
+        og.addColorStop(0.45, '#7ee8ff');
+        og.addColorStop(1, 'rgba(0, 180, 255, 0)');
+        ctx.fillStyle = og;
+        ctx.beginPath();
+        ctx.arc(orbX, orbY, orbR * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Diamond Crystal Tip
+        ctx.fillStyle = '#e0fbff';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(orbX, orbY - 34);
+        ctx.lineTo(orbX + 24, orbY);
+        ctx.lineTo(orbX, orbY + 34);
+        ctx.lineTo(orbX - 24, orbY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        if ((en.webStacks || 0) > 0) {
+          this._drawTrexProgressiveWebs(ctx, en, 400, 420, t);
+        }
+
+        ctx.restore();
       }
 
       ctx.restore();
 
       // World-space non-flipped overlays: Mini HP bar for tough small monsters, Web Cocoon, OR Giant Kaiju Web Counter!
-      const isGiant = en.type === 'trex' || en.type === 'mega_gorilla' || en.type === 'kraken_mech';
+      const isGiant = en.type === 'trex'
+        || en.type === 'mega_gorilla'
+        || en.type === 'kraken_mech'
+        || en.type === 'ice_wolf'
+        || en.type === 'red_dragon'
+        || en.type === 'ice_queen';
       if (!isGiant && en.maxHp > 1 && en.hp < en.maxHp) {
         const bw = 48;
         const bx = cx - bw / 2;
@@ -4150,6 +4669,95 @@
       } else if (isGiant && (en.webStacks || 0) > 0) {
         this._drawTrexWebBadge(ctx, en, t);
       }
+    }
+
+    _drawPlayerIceBlock(ctx, p, t) {
+      // =====================================================
+      // ❄️ GLOSSY CRYSTAL ICE BLOCK ENCASING FROZEN PLAYER (2s!)
+      // Scales cleanly to fit Carnage, Giant Carnage, LEGO Carnage Mecha OR Mecha T-Rex!
+      // =====================================================
+      const cx = p.x + p.w / 2;
+      const bottomY = p.y + p.h;
+      const gs = p.giantScale || 1;
+      let bw = 112 * gs;
+      let bh = 148 * gs;
+      if (p.inCarnageMecha) {
+        bw = 385;
+        bh = 455;
+      } else if (p.inMechaTrex) {
+        bw = 460;
+        bh = 465;
+      }
+
+      const shiver = p.frozenTimer < 0.65 ? Math.sin(t * 54) * 5 : Math.sin(t * 18) * 1.5;
+
+      ctx.save();
+      ctx.translate(cx + shiver, bottomY);
+
+      // Outer frosty glow
+      const ig = ctx.createRadialGradient(0, -bh * 0.5, bw * 0.15, 0, -bh * 0.5, Math.max(bw, bh) * 0.72);
+      ig.addColorStop(0, 'rgba(180, 248, 255, 0.35)');
+      ig.addColorStop(1, 'rgba(0, 180, 255, 0)');
+      ctx.fillStyle = ig;
+      ctx.beginPath();
+      ctx.arc(0, -bh * 0.5, Math.max(bw, bh) * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sculpted Jagged Faceted Ice Crystal Block!
+      const iceFill = ctx.createLinearGradient(-bw * 0.5, -bh, bw * 0.5, 0);
+      iceFill.addColorStop(0, 'rgba(210, 252, 255, 0.68)');
+      iceFill.addColorStop(0.5, 'rgba(95, 222, 255, 0.52)');
+      iceFill.addColorStop(1, 'rgba(18, 150, 220, 0.64)');
+      ctx.fillStyle = iceFill;
+      ctx.strokeStyle = '#0c4a6e';
+      ctx.lineWidth = Math.max(4, bw * 0.018);
+
+      ctx.beginPath();
+      ctx.moveTo(-bw * 0.48, 2);
+      ctx.lineTo(-bw * 0.52, -bh * 0.76);
+      ctx.lineTo(-bw * 0.34, -bh * 0.96);
+      ctx.lineTo(0, -bh * 1.03);
+      ctx.lineTo(bw * 0.36, -bh * 0.94);
+      ctx.lineTo(bw * 0.52, -bh * 0.72);
+      ctx.lineTo(bw * 0.48, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Diagonal Glossy White Crystal Reflection Bands!
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.beginPath();
+      ctx.moveTo(-bw * 0.36, -bh * 0.88);
+      ctx.lineTo(-bw * 0.14, -bh * 0.94);
+      ctx.lineTo(-bw * 0.42, -bh * 0.32);
+      ctx.lineTo(-bw * 0.46, -bh * 0.52);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(bw * 0.12, -bh * 0.9);
+      ctx.lineTo(bw * 0.28, -bh * 0.84);
+      ctx.lineTo(-bw * 0.12, -bh * 0.12);
+      ctx.lineTo(-bw * 0.24, -bh * 0.18);
+      ctx.closePath();
+      ctx.fill();
+
+      // Floating Countdown Pill right above the Ice Block ("❄️ CONGELADO! 2s")
+      const secs = Math.max(1, Math.ceil(p.frozenTimer));
+      const py = -bh - 30;
+      ctx.fillStyle = '#0c2440';
+      ctx.strokeStyle = '#7ee8ff';
+      ctx.lineWidth = 3.5;
+      roundRect(ctx, -106, py - 20, 212, 38, 15);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = '900 17px "Trebuchet MS", sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`❄️ CONGELADO! ${secs}s`, 0, py - 1);
+
+      ctx.restore();
     }
 
     _drawWebBand(ctx, x1, y1, x2, y2, thickness = 9, curve = 0) {
@@ -4652,6 +5260,62 @@
         ctx.beginPath();
         ctx.moveTo(-7, -5); ctx.lineTo(0, 2); ctx.lineTo(8, -4);
         ctx.stroke();
+      } else if (pr.kind === 'ice_shard') {
+        // Ice Wolf Razor Crystal Spear!
+        ctx.rotate(-t * 10 + Math.atan2(pr.vy, pr.vx));
+        ctx.fillStyle = '#9eeeff';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(pr.r * 1.45, 0);
+        ctx.lineTo(0, -pr.r * 0.65);
+        ctx.lineTo(-pr.r * 1.35, 0);
+        ctx.lineTo(0, pr.r * 0.65);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(pr.r * 0.9, 0);
+        ctx.lineTo(0, -pr.r * 0.28);
+        ctx.lineTo(-pr.r * 0.6, 0);
+        ctx.closePath();
+        ctx.fill();
+      } else if (pr.kind === 'ice_freeze') {
+        // Ice Queen Crystalline Snowflake Freeze Bolt!
+        const r = pr.r || 17;
+        const ig = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 1.9);
+        ig.addColorStop(0, '#ffffff');
+        ig.addColorStop(0.5, 'rgba(110, 235, 255, 0.85)');
+        ig.addColorStop(1, 'rgba(0, 175, 255, 0)');
+        ctx.fillStyle = ig;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 6-pointed glowing snowflake crystal
+        ctx.strokeStyle = '#0c4a6e';
+        ctx.lineWidth = 6;
+        for (let k = 0; k < 3; k++) {
+          const a = (Math.PI * k) / 3;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * -r, Math.sin(a) * -r);
+          ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        for (let k = 0; k < 3; k++) {
+          const a = (Math.PI * k) / 3;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * -r, Math.sin(a) * -r);
+          ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#7ee8ff';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.38, 0, Math.PI * 2);
+        ctx.fill();
       } else if (pr.kind === 'plasma') {
         // Kraken Kaiju Electric-Cyan Lightning Plasma Orb!
         const pg = ctx.createRadialGradient(0, 0, 2, 0, 0, pr.r * 1.7);

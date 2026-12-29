@@ -414,6 +414,45 @@
       });
     }
 
+    iceFreeze() {
+      this.init();
+      // Crystalline sub-zero freeze snap + frosty chimes!
+      this._playNoise(0.16, 0.16, 3600);
+      [1567.98, 1318.5, 1046.5, 2093.0].forEach((f, i) => {
+        this._playTone({
+          type: 'sine',
+          freqStart: f,
+          freqEnd: f * 0.96,
+          duration: 0.22,
+          volume: 0.12,
+          delay: i * 0.035
+        });
+      });
+    }
+
+    iceShatter() {
+      this.init();
+      // Crisp shattering ice crystals breaking free!
+      this._playNoise(0.14, 0.18, 2800);
+      [1760, 1396.9, 1174.66, 987.77].forEach((f, i) => {
+        this._playTone({
+          type: 'triangle',
+          freqStart: f,
+          freqEnd: f * 0.65,
+          duration: 0.11,
+          volume: 0.11,
+          delay: i * 0.025
+        });
+      });
+    }
+
+    wolfHowl() {
+      this.init();
+      // Dramatic Kaiju Ice Wolf howl!
+      this._playTone({ type: 'sawtooth', freqStart: 220, freqEnd: 520, duration: 0.34, volume: 0.11 });
+      this._playTone({ type: 'triangle', freqStart: 520, freqEnd: 310, duration: 0.38, volume: 0.12, delay: 0.28 });
+    }
+
     victory() {
       this.init();
       const melody = [523.25, 659.25, 783.99, 659.25, 1046.5];

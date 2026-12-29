@@ -481,6 +481,7 @@
         if (this.mode !== 'playing') return;
         if (e.button === 0) {
           const p = this.state.player;
+          if (p && (p.frozenTimer || 0) > 0) return;
           if (p && p.inMechaTrex) {
             const worldPt = this._clientToWorld(e.clientX, e.clientY);
             if (worldPt && Math.abs(worldPt.x - (p.x + p.w / 2)) > 20) {
@@ -839,6 +840,7 @@
           hearts: maxHearts,
           maxHearts: maxHearts,
           invulnTimer: 0,
+          frozenTimer: 0,
           superEnergy: 0,
           superTimer: 0,
           wasSuper2x: false,
@@ -1232,6 +1234,46 @@
       if (p.grappleCooldown > 0) p.grappleCooldown = Math.max(0, p.grappleCooldown - dt);
       if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
       if (p.rescueTimer > 0) p.rescueTimer = Math.max(0, p.rescueTimer - dt);
+
+      // ❄️ ICE QUEEN 2-SECOND PLAYER FREEZE STATE!
+      if ((p.frozenTimer || 0) > 0) {
+        p.frozenTimer = Math.max(0, p.frozenTimer - dt);
+        this.attackBuffer = 0;
+        this.webShotBuffer = 0;
+        this.tendrilBuffer = 0;
+        this.superBuffer = 0;
+        p.vx = 0;
+        p.vy = Math.min(820, p.vy + GRAVITY * dt);
+        this._moveAndCollidePlayer(dt);
+        const gY = lv.groundY || 580;
+        if (p.y + p.h > gY) {
+          p.y = gY - p.h;
+          p.vy = 0;
+          p.onGround = true;
+        }
+        if (Math.random() < 0.28) {
+          this._spawnParticle(
+            p.x + p.w / 2 + (Math.random() - 0.5) * 60,
+            p.y + Math.random() * p.h - (p.inCarnageMecha ? 160 : 0),
+            (Math.random() - 0.5) * 35,
+            -35 - Math.random() * 45,
+            '#b8f6ff',
+            4.5,
+            0.35,
+            'star'
+          );
+        }
+        if (p.frozenTimer === 0) {
+          // Shatter free from the ice block!
+          if (typeof this.sound.iceShatter === 'function') this.sound.iceShatter();
+          else this.sound.crateBreak();
+          this._addShake(5, 0.14);
+          this._spawnPopup(p.x + p.w / 2, p.y - (p.inCarnageMecha ? 260 : 28), 'SOLTOU! ❄️', '#12121a', '#7ee8ff', 36);
+          this._spawnBurst(p.x + p.w / 2, p.y - (p.inCarnageMecha ? 120 : -15), 22, '#9eeeff', 'confetti');
+          this._spawnBurst(p.x + p.w / 2, p.y - (p.inCarnageMecha ? 120 : -15), 12, '#ffffff', 'star');
+        }
+        return;
+      }
 
       // Giant Strawberry 10-Second Progressive 3-Stage Kaiju Growth! (1 -> 2 -> 3 strawberries!)
       if (p.giantTimer > 0) {
@@ -2276,6 +2318,168 @@
             if (en.x <= en.minX) { en.x = en.minX; en.dir = 1; }
             else if (en.x + en.w >= en.maxX) { en.x = en.maxX - en.w; en.dir = -1; }
           }
+        } else if (!enemyWebFrozen && en.type === 'ice_wolf') {
+          // 🐺 LOBO DO GELO KAIJU (60 HP — Howls, Frost Lunge & 3-Way Ice Crystal Shards!)
+          const wCenter = en.x + en.w / 2;
+          const pcx = p.x + p.w / 2;
+          const pcy = p.y + p.h * 0.5;
+          const distToPlayer = Math.abs(pcx - wCenter);
+          const webSlow = Math.max(0.18, 1 - (en.webStacks || 0) * 0.2);
+
+          if (distToPlayer < 920) {
+            en.dir = pcx < wCenter ? -1 : 1;
+            en.shootTimer -= dt;
+            if (en.shootTimer < 0.78) {
+              en.charge = Math.max(0, 1 - en.shootTimer / 0.78);
+            } else {
+              en.charge = 0;
+              en.x += en.dir * en.speed * 0.85 * webSlow * dt;
+              en.x = Math.max(en.minX, Math.min(en.maxX - en.w, en.x));
+            }
+            if (en.shootTimer <= 0) {
+              en.charge = 0;
+              en.shootTimer = this.difficulty === 'easy' ? 2.7 : 2.0;
+              if (typeof this.sound.wolfHowl === 'function') this.sound.wolfHowl();
+              else if (typeof this.sound.dinoRoar === 'function') this.sound.dinoRoar();
+              this._spawnPopup(wCenter + en.dir * 85, en.y + 38, 'AUUUU! ❄️', '#ffffff', '#00a8e8', 44);
+              const mouthX = wCenter + en.dir * 145;
+              const mouthY = en.y + 125;
+              const baseAng = Math.atan2(pcy - mouthY, pcx - mouthX);
+              const spd = this.difficulty === 'easy' ? 320 : 395;
+              for (let k = -1; k <= 1; k++) {
+                const a = baseAng + k * 0.19;
+                st.projectiles.push({
+                  kind: 'ice_shard',
+                  x: mouthX,
+                  y: mouthY,
+                  vx: Math.cos(a) * spd,
+                  vy: Math.sin(a) * spd,
+                  r: 15,
+                  gravity: 35,
+                  friendly: false,
+                  life: 3.2
+                });
+              }
+              this._spawnBurst(mouthX, mouthY, 12, '#7ee8ff', 'star');
+            }
+          } else {
+            en.charge = 0;
+            en.x += en.dir * en.speed * webSlow * dt;
+            if (en.x <= en.minX) { en.x = en.minX; en.dir = 1; }
+            else if (en.x + en.w >= en.maxX) { en.x = en.maxX - en.w; en.dir = -1; }
+          }
+        } else if (!enemyWebFrozen && en.type === 'red_dragon') {
+          // 🐉 DRAGÃO VERMELHO VOADOR KAIJU (80 HP — Soars Through Sky & Rains Dragon Fireballs!)
+          const dCenter = en.x + en.w / 2;
+          const pcx = p.x + p.w / 2;
+          const pcy = p.y + p.h * 0.5;
+          const distToPlayer = Math.abs(pcx - dCenter);
+          const webSlow = Math.max(0.18, 1 - (en.webStacks || 0) * 0.2);
+
+          // Majestic flying wing-swoop across the skyline!
+          en.x += en.dir * en.speed * webSlow * dt;
+          if (en.x <= en.minX) { en.x = en.minX; en.dir = 1; }
+          else if (en.x + en.w >= en.maxX) { en.x = en.maxX - en.w; en.dir = -1; }
+          en.y = en.baseY + Math.sin(st.time * 2.1 + en.id) * 62;
+
+          if (en.fireBurstLeft > 0) {
+            en.dir = pcx < dCenter ? -1 : 1;
+            en.charge = 1;
+            en.fireBurstTimer -= dt;
+            if (en.fireBurstTimer <= 0) {
+              en.fireBurstLeft--;
+              en.fireBurstTimer = 0.22;
+              const mouthX = dCenter + en.dir * 165;
+              const mouthY = en.y + 112;
+              const baseAng = Math.atan2(pcy - mouthY, pcx - mouthX);
+              const spd = this.difficulty === 'easy' ? 330 : 405;
+              const spread = (1 - en.fireBurstLeft) * 0.16;
+              const ang = baseAng + spread;
+              st.projectiles.push({
+                kind: 'fire',
+                x: mouthX,
+                y: mouthY,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                r: 20,
+                gravity: 85,
+                friendly: false,
+                life: 3.4
+              });
+              if (typeof this.sound.fireBreath === 'function') this.sound.fireBreath();
+              this._spawnBurst(mouthX, mouthY, 8, '#ff5500', 'star');
+              if (en.fireBurstLeft <= 0) {
+                en.charge = 0;
+                en.shootTimer = this.difficulty === 'easy' ? 2.7 : 2.0;
+              }
+            }
+          } else if (distToPlayer < 960) {
+            en.shootTimer -= dt;
+            if (en.shootTimer < 0.8) {
+              en.charge = Math.max(0, 1 - en.shootTimer / 0.8);
+            } else {
+              en.charge = 0;
+            }
+            if (en.shootTimer <= 0) {
+              en.dir = pcx < dCenter ? -1 : 1;
+              en.fireBurstLeft = 3;
+              en.fireBurstTimer = 0.02;
+              if (typeof this.sound.dinoRoar === 'function') this.sound.dinoRoar();
+              this._spawnPopup(dCenter, en.y + 20, 'ROAAAR! 🐉🔥', '#ffd229', '#c81022', 46);
+            }
+          } else {
+            en.charge = 0;
+          }
+        } else if (!enemyWebFrozen && en.type === 'ice_queen') {
+          // 👑❄️ ICE QUEEN KAIJU (65 HP — Casts Crystal Freeze Bolts that FREEZE the Player for 2s!)
+          const qCenter = en.x + en.w / 2;
+          const pcx = p.x + p.w / 2;
+          const pcy = p.y + p.h * 0.5;
+          const distToPlayer = Math.abs(pcx - qCenter);
+          const webSlow = Math.max(0.18, 1 - (en.webStacks || 0) * 0.2);
+
+          if (distToPlayer < 940) {
+            en.dir = pcx < qCenter ? -1 : 1;
+            en.shootTimer -= dt;
+            if (en.shootTimer < 0.85) {
+              en.charge = Math.max(0, 1 - en.shootTimer / 0.85);
+            } else {
+              en.charge = 0;
+              en.x += en.dir * en.speed * 0.55 * webSlow * dt;
+              en.x = Math.max(en.minX, Math.min(en.maxX - en.w, en.x));
+            }
+            if (en.shootTimer <= 0) {
+              en.charge = 0;
+              en.shootTimer = this.difficulty === 'easy' ? 2.9 : 2.2;
+              if (typeof this.sound.iceFreeze === 'function') this.sound.iceFreeze();
+              this._spawnPopup(qCenter, en.y + 30, 'CONGELE!! ❄️👑', '#ffffff', '#00a8e8', 46);
+              const staffX = qCenter + en.dir * 95;
+              const staffY = en.y + 135;
+              const targetY = (p.inCarnageMecha || p.inMechaTrex) ? p.y + p.h - 140 : pcy;
+              const baseAng = Math.atan2(targetY - staffY, pcx - staffX);
+              const spd = this.difficulty === 'easy' ? 310 : 380;
+              for (const off of [-0.1, 0.1]) {
+                const a = baseAng + off;
+                st.projectiles.push({
+                  kind: 'ice_freeze',
+                  x: staffX,
+                  y: staffY,
+                  vx: Math.cos(a) * spd,
+                  vy: Math.sin(a) * spd,
+                  r: 17,
+                  gravity: 0,
+                  friendly: false,
+                  life: 3.4
+                });
+              }
+              this._spawnBurst(staffX, staffY, 14, '#7ee8ff', 'star');
+            }
+          } else {
+            en.charge = 0;
+            en.x += en.dir * en.speed * webSlow * dt;
+            if (en.x <= en.minX) { en.x = en.minX; en.dir = 1; }
+            else if (en.x + en.w >= en.maxX) { en.x = en.maxX - en.w; en.dir = -1; }
+          }
         } else if (!enemyWebFrozen && en.type === 'trex') {
           // =================================================
           // COLOSSAL MECHA T-REX BOSS AI (100 HITS + PLASMA FIRE BREATH!)
@@ -2417,7 +2621,11 @@
             p.scaleY = 0.86;
             if (en.hitCooldown <= 0) this._hitEnemy(en, 1, 'BOING!');
           } else if (!enemyWebFrozen) {
-            this._damagePlayer(1, true, Math.sign(p.x - en.x) || -1);
+            if (en.type === 'ice_queen') {
+              this._freezePlayer(2.0);
+            } else {
+              this._damagePlayer(1, true, Math.sign(p.x - en.x) || -1);
+            }
           }
         }
       }
@@ -2430,6 +2638,9 @@
     _getGiantMonsterLabel(type) {
       if (type === 'mega_gorilla') return '🦍 GORILA KAIJU';
       if (type === 'kraken_mech') return '🐙 POLVO KAIJU';
+      if (type === 'ice_wolf') return '🐺 LOBO DO GELO';
+      if (type === 'red_dragon') return '🐉 DRAGÃO VERMELHO';
+      if (type === 'ice_queen') return '👑 ICE QUEEN';
       return '🤖 MECHA T-REX';
     }
 
@@ -2766,7 +2977,7 @@
 
     toggleCarnageMecha() {
       const p = this.state.player;
-      if (!p || this.mode !== 'playing') return;
+      if (!p || this.mode !== 'playing' || (p.frozenTimer || 0) > 0) return;
 
       if (p.inMechaTrex) {
         p.inMechaTrex = false;
@@ -3537,10 +3748,19 @@
             continue;
           }
         } else {
-          // Enemy projectile hits player
-          if (this._overlaps(pr.x - pr.r + 2, pr.y - pr.r + 2, pr.r * 2 - 4, pr.r * 2 - 4, p.x + 4, p.y + 4, p.w - 8, p.h - 8)) {
+          // Enemy projectile hits player (Ice Queen's freeze bolt hits giant mecha bodies too & FREEZES for 2s!)
+          const isGiantBody = p.inCarnageMecha || p.inMechaTrex || (p.giantTimer > 0 && (p.giantScale || 1) > 1.5);
+          const pBoxX = isGiantBody && pr.kind === 'ice_freeze' ? p.x - 52 : p.x + 4;
+          const pBoxY = isGiantBody && pr.kind === 'ice_freeze' ? p.y + p.h - 320 : p.y + 4;
+          const pBoxW = isGiantBody && pr.kind === 'ice_freeze' ? p.w + 104 : p.w - 8;
+          const pBoxH = isGiantBody && pr.kind === 'ice_freeze' ? 320 : p.h - 8;
+          if (this._overlaps(pr.x - pr.r + 2, pr.y - pr.r + 2, pr.r * 2 - 4, pr.r * 2 - 4, pBoxX, pBoxY, pBoxW, pBoxH)) {
             st.projectiles.splice(i, 1);
-            this._damagePlayer(1, true, Math.sign(pr.vx) || -1);
+            if (pr.kind === 'ice_freeze') {
+              this._freezePlayer(2.0);
+            } else {
+              this._damagePlayer(1, true, Math.sign(pr.vx) || -1);
+            }
             continue;
           }
         }
@@ -3760,7 +3980,7 @@
 
     _damagePlayer(amount, knockback = true, pushDir = -1) {
       const p = this.state.player;
-      if (p.invulnTimer > 0 || p.superTimer > 0) return;
+      if (p.invulnTimer > 0 || p.superTimer > 0 || (p.frozenTimer || 0) > 0) return;
 
       // INFINITE LIFE: Carnage gets a fun comic knockback & brief flash, NEVER dies!
       p.invulnTimer = 1.25;
@@ -3774,6 +3994,29 @@
       this._addShake(6, 0.18);
       this._spawnPopup(p.x + p.w / 2, p.y - 16, 'AI!', '#ffffff', '#ff7b1c', 30);
       this._spawnBurst(p.x + p.w / 2, p.y + p.h / 2, 10, '#ff7b1c', 'star');
+    }
+
+    _freezePlayer(duration = 2.0) {
+      const p = this.state.player;
+      if (!p || p.invulnTimer > 0 || p.superTimer > 0 || (p.frozenTimer || 0) > 0 || this.state.bigExplosion) return;
+
+      p.frozenTimer = duration;
+      p.invulnTimer = duration + 0.65;
+      p.vx = 0;
+      p.grappleTarget = null;
+      p.climbing = false;
+      p.attackTimer = 0;
+      p.tendrilTimer = 0;
+      p.webShotTimer = 0;
+
+      if (typeof this.sound.iceFreeze === 'function') this.sound.iceFreeze();
+      else this.sound.hurt();
+      this._addShake(8, 0.24);
+      const popY = p.y - (p.inCarnageMecha || p.inMechaTrex ? 290 : 32);
+      this._spawnPopup(p.x + p.w / 2, popY, '❄️ CONGELADO! 2s', '#ffffff', '#00a8e8', 46);
+      this._spawnBurst(p.x + p.w / 2, p.y - (p.inCarnageMecha ? 120 : -15), 22, '#7ee8ff', 'star');
+      this._spawnBurst(p.x + p.w / 2, p.y - (p.inCarnageMecha ? 120 : -15), 14, '#ffffff', 'confetti');
+      this.showToast('❄️ A ICE QUEEN CONGELOU VOCÊ POR 2 SEGUNDOS!', 2.2);
     }
 
     _completeStage(isBossVictory) {

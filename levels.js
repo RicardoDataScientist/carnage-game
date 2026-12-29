@@ -119,12 +119,11 @@
       enemies: [
         { type: 'spider_bot', x: 960, y: STREET_Y - 42, minX: 780, maxX: 1140 },
         { type: 'gargoyle', x: 1450, y: 315, minX: 1280, maxX: 1640 },
-        { type: 'trex', x: 1860, y: STREET_Y - 42, minX: 1620, maxX: 2340, dir: -1 },
+        { type: 'ice_wolf', x: 1860, y: STREET_Y - 42, minX: 1600, maxX: 2340, dir: -1 },
         { type: 'slime_beast', x: 2850, y: STREET_Y - 42, minX: 2680, maxX: 3120 },
         { type: 'drone', x: 2620, y: 260, minX: 2440, maxX: 2820 },
         { type: 'turret', x: 3340, y: 368, dir: -1 },
-        { type: 'gargoyle', x: 3820, y: 290, minX: 3640, maxX: 4000 },
-        { type: 'mega_gorilla', x: 3940, y: STREET_Y - 42, minX: 3680, maxX: 4280, dir: -1 },
+        { type: 'red_dragon', x: 3920, y: 215, minX: 3560, maxX: 4320, dir: -1 },
         { type: 'spider_bot', x: 4680, y: STREET_Y - 42, minX: 4480, maxX: 4920 },
         { type: 'drone', x: 4820, y: 335, minX: 4600, maxX: 4940 }
       ]
@@ -224,13 +223,13 @@
       enemies: [
         { type: 'slime_beast', x: 960, y: STREET_Y - 42, minX: 760, maxX: 1240 },
         { type: 'turret', x: 1320, y: 293, dir: -1 },
-        { type: 'mega_gorilla', x: 1580, y: STREET_Y - 42, minX: 1400, maxX: 1960, dir: -1 },
+        { type: 'ice_queen', x: 1580, y: STREET_Y - 42, minX: 1380, maxX: 1960, dir: -1 },
         { type: 'gargoyle', x: 1820, y: 295, minX: 1620, maxX: 2040 },
         { type: 'spider_bot', x: 2060, y: STREET_Y - 42, minX: 1840, maxX: 2300 },
         { type: 'drone', x: 2880, y: 295, minX: 2680, maxX: 3060 },
-        { type: 'gargoyle', x: 3680, y: 260, minX: 3420, maxX: 3860 },
+        { type: 'red_dragon', x: 3660, y: 210, minX: 3360, maxX: 4020, dir: -1 },
         { type: 'patrol', x: 3660, y: STREET_Y - 42, minX: 3420, maxX: 3880 },
-        { type: 'kraken_mech', x: 4180, y: STREET_Y - 42, minX: 3960, maxX: 4480, dir: -1 },
+        { type: 'mega_gorilla', x: 4180, y: STREET_Y - 42, minX: 3960, maxX: 4480, dir: -1 },
         { type: 'turret', x: 4410, y: 368, dir: -1 },
         { type: 'slime_beast', x: 4920, y: STREET_Y - 42, minX: 4680, maxX: 5060 },
         { type: 'spider_bot', x: 5360, y: STREET_Y - 42, minX: 5220, maxX: 5540 },
@@ -386,7 +385,12 @@
   }
 
   function isGiantMonster(type) {
-    return type === 'trex' || type === 'mega_gorilla' || type === 'kraken_mech';
+    return type === 'trex'
+      || type === 'mega_gorilla'
+      || type === 'kraken_mech'
+      || type === 'ice_wolf'
+      || type === 'red_dragon'
+      || type === 'ice_queen';
   }
 
   function createVehicleInstance(v, id) {
@@ -429,10 +433,15 @@
       gargoyle:     { w: 88,  h: 82,  hp: 2,   spd: (easy ? 105 : 138) + heat * 28, flying: true  },
       trex:         { w: 350, h: 420, hp: 100, spd: easy ? 42 : 56,               flying: false },
       mega_gorilla: { w: 300, h: 390, hp: 55,  spd: easy ? 58 : 76,               flying: false },
-      kraken_mech:  { w: 315, h: 405, hp: 70,  spd: easy ? 46 : 62,               flying: false }
+      kraken_mech:  { w: 315, h: 405, hp: 70,  spd: easy ? 46 : 62,               flying: false },
+      ice_wolf:     { w: 340, h: 340, hp: 60,  spd: easy ? 76 : 98,               flying: false },
+      red_dragon:   { w: 370, h: 310, hp: 80,  spd: easy ? 74 : 96,               flying: true  },
+      ice_queen:    { w: 290, h: 405, hp: 65,  spd: easy ? 50 : 66,               flying: false }
     };
     const sp = specs[type] || specs.patrol;
-    const adjY = sp.flying ? e.y - 26 : e.y - (sp.h - 42);
+    const adjY = type === 'red_dragon'
+      ? Math.min(220, e.y - 40)
+      : (sp.flying ? e.y - 26 : e.y - (sp.h - 42));
     const giant = isGiantMonster(type);
     return {
       id,
@@ -625,13 +634,14 @@
     }
 
     // Spawn a Rotating Colossal Kaiju Titan every 2 chunks!
-    // Cycles: 🦍 Gorila Kaiju -> 🤖 Mecha T-Rex -> 🐙 Polvo Kaiju -> 🤖 Mecha T-Rex -> ...
+    // Cycles all 6 Titans: 🐺 Lobo do Gelo -> 🐉 Dragão Vermelho -> 👑❄️ Ice Queen -> 🤖 Mecha T-Rex -> 🦍 Gorila -> 🐙 Polvo!
     if (chunkIdx % 2 === 1) {
-      const titanCycle = ['mega_gorilla', 'trex', 'kraken_mech', 'trex'];
+      const titanCycle = ['ice_wolf', 'red_dragon', 'ice_queen', 'trex', 'mega_gorilla', 'kraken_mech'];
       const titanIdx = Math.floor(chunkIdx / 2) % titanCycle.length;
       const titanType = titanCycle[titanIdx];
       const tx = startX + Math.round(out.chunkWidth * 0.44);
-      out.enemies.push(makeEnemy(titanType, tx, STREET_Y - 42, startX + 40, startX + out.chunkWidth + 140, -1));
+      const ty = titanType === 'red_dragon' ? 215 : STREET_Y - 42;
+      out.enemies.push(makeEnemy(titanType, tx, ty, startX + 20, startX + out.chunkWidth + 160, -1));
     }
 
     return out;
