@@ -3593,9 +3593,11 @@
         const webPop = (en.webHitAnim || 0) > 0 ? 1 + (en.webHitAnim / 0.32) * 0.03 : 1;
         const sx = flipX * (1 - breathe) * (flash ? 1.03 : 1) * webPop;
         const sy = (1 + breathe) * (flash ? 0.97 : 1) / webPop;
-        const shakeX = flash
+        const tParts = typeof en.partsLeft === 'number' ? en.partsLeft : 5;
+        const breakShake = (en.partBreakAnim || 0) > 0 ? (Math.random() - 0.5) * 16 : 0;
+        const shakeX = breakShake || (flash
           ? (Math.random() - 0.5) * 10
-          : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0);
+          : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0));
         ctx.translate(shakeX, -bob);
         ctx.scale(sx, sy);
 
@@ -3620,6 +3622,12 @@
           roundRect(ctx, -180, -420, 360, 420, 20);
           ctx.fill();
         }
+
+        // Progressive 5-Part Cyber Battle-Damage Breaches & Sparking Wounds on Mecha T-Rex!
+        if (tParts < 5) this._drawBrokenPartSocket(ctx, 165, -172, 28, 'cyber', t);  // Part 1: Tail armor off
+        if (tParts < 4) this._drawBrokenPartSocket(ctx, -82, -242, 28, 'cyber', t);  // Part 2: Arm cannon off
+        if (tParts < 3) this._drawBrokenPartSocket(ctx, 12, -326, 30, 'cyber', t);   // Part 3: Dorsal plasma spines off
+        if (tParts < 2) this._drawBrokenPartSocket(ctx, -34, -214, 42, 'cyber', t);  // Part 4: Chest reactor breached!
 
         // Blazing Fire + Cyan Plasma Charge inside his Colossal Mechanical Jaws! (Disabled when 5/5 webbed!)
         if (en.charge > 0.05 && !isWebLocked) {
@@ -3905,7 +3913,9 @@
         ctx.fill();
 
         ctx.save();
-        const shakeX = flash ? (Math.random() - 0.5) * 10 : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0);
+        const gParts = typeof en.partsLeft === 'number' ? en.partsLeft : 5;
+        const gBreakShake = (en.partBreakAnim || 0) > 0 ? (Math.random() - 0.5) * 16 : 0;
+        const shakeX = gBreakShake || (flash ? (Math.random() - 0.5) * 10 : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0));
         ctx.translate(shakeX, -bob);
         ctx.scale(flipX * (flash ? 1.03 : 1), flash ? 0.97 : 1);
 
@@ -3925,73 +3935,111 @@
           ctx.stroke();
         }
 
-        // Back Huge Cyber-Arm & Glowing Purple Power Fist
-        ctx.fillStyle = '#1e1f2c';
+        // PART 1 (parts >= 5): Back Huge Cyber-Arm & Glowing Purple Power Fist!
+        if (gParts >= 5) {
+          ctx.fillStyle = '#1e1f2c';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 6;
+          roundRect(ctx, -188, -280 - fistPound, 78, 175, 32);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#9b5de5';
+          roundRect(ctx, -196, -138 - fistPound, 92, 66, 20);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          this._drawBrokenPartSocket(ctx, -118, -242, 34, 'cyber', t);
+        }
+
+        // Colossal Broad Gorilla Torso!
+        ctx.fillStyle = flash ? '#ffffff' : '#2d2f40';
         ctx.strokeStyle = INK;
         ctx.lineWidth = 6;
-        roundRect(ctx, -188, -280 - fistPound, 78, 175, 32);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#9b5de5';
-        roundRect(ctx, -196, -138 - fistPound, 92, 66, 20);
-        ctx.fill();
-        ctx.stroke();
-
-        // Colossal Broad Gorilla Torso & Cyber Chest Plate!
-        ctx.fillStyle = flash ? '#ffffff' : '#2d2f40';
         ctx.beginPath();
         ctx.ellipse(0, -225, 132, 128, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // Armored Silver Pectoral Plates & Glowing Neon-Purple Reactor Core!
-        ctx.fillStyle = '#5c667d';
-        roundRect(ctx, -96, -290, 192, 92, 22);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = en.charge > 0 ? '#ffd229' : '#c77dff';
-        ctx.beginPath();
-        ctx.arc(-16, -244, 28 + (en.charge || 0) * 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(-16, -244, 12, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Giant Silver Spiked Cyber Shoulder Pauldrons!
-        for (const sx of [-115, 108]) {
-          ctx.fillStyle = '#7c879e';
-          roundRect(ctx, sx - 42, -335, 84, 58, 18);
+        // PART 4 (parts >= 2): Armored Silver Pectoral Plates! When broken, EXPOSES Overcharged Cyber Reactor!
+        if (gParts >= 2) {
+          ctx.fillStyle = '#5c667d';
+          roundRect(ctx, -96, -290, 192, 92, 22);
           ctx.fill();
           ctx.stroke();
+          ctx.fillStyle = en.charge > 0 ? '#ffd229' : '#c77dff';
+          ctx.beginPath();
+          ctx.arc(-16, -244, 28 + (en.charge || 0) * 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(-16, -244, 12, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const coreR = 46 + Math.sin(t * 16) * 8;
+          ctx.fillStyle = '#c77dff';
+          ctx.strokeStyle = '#ffd229';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(-12, -238, coreR, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(-12, -238, coreR * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+          this._drawBrokenPartSocket(ctx, -12, -238, 42, 'cyber', t);
         }
 
-        // Front Giant Cyber-Arm & Pounding Purple Gauntlet!
-        ctx.fillStyle = flash ? '#ffffff' : '#2a2c3d';
-        roundRect(ctx, 84, -278 + fistPound, 82, 180, 32);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#a663ff';
-        roundRect(ctx, 76, -134 + fistPound, 98, 68, 22);
-        ctx.fill();
-        ctx.stroke();
-        // Glowing knuckle energy strips
-        ctx.fillStyle = '#ffd229';
-        ctx.fillRect(88, -112 + fistPound, 74, 14);
+        // PART 3 (parts >= 3): Giant Silver Spiked Cyber Shoulder Pauldrons!
+        if (gParts >= 3) {
+          for (const sx of [-115, 108]) {
+            ctx.fillStyle = '#7c879e';
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = 6;
+            roundRect(ctx, sx - 42, -335, 84, 58, 18);
+            ctx.fill();
+            ctx.stroke();
+          }
+        } else {
+          this._drawBrokenPartSocket(ctx, -92, -312, 22, 'cyber', t);
+          this._drawBrokenPartSocket(ctx, 88, -312, 22, 'cyber', t);
+        }
+
+        // PART 2 (parts >= 4): Front Giant Cyber-Arm & Pounding Purple Gauntlet!
+        if (gParts >= 4) {
+          ctx.fillStyle = flash ? '#ffffff' : '#2a2c3d';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 6;
+          roundRect(ctx, 84, -278 + fistPound, 82, 180, 32);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#a663ff';
+          roundRect(ctx, 76, -134 + fistPound, 98, 68, 22);
+          ctx.fill();
+          ctx.stroke();
+          // Glowing knuckle energy strips
+          ctx.fillStyle = '#ffd229';
+          ctx.fillRect(88, -112 + fistPound, 74, 14);
+        } else {
+          this._drawBrokenPartSocket(ctx, 106, -236, 36, 'cyber', t);
+        }
 
         // Fierce Roaring Cyber-Gorilla Head! (facing LEFT in local space)
         ctx.fillStyle = flash ? '#ffffff' : '#262838';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6;
         ctx.beginPath();
         ctx.ellipse(-28, -350, 74, 62, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        // Silver cyber-helmet crest
-        ctx.fillStyle = '#8b96ad';
-        ctx.beginPath();
-        ctx.arc(-22, -372, 54, Math.PI, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        // Silver cyber-helmet crest (part of Part 3!)
+        if (gParts >= 3) {
+          ctx.fillStyle = '#8b96ad';
+          ctx.beginPath();
+          ctx.arc(-22, -372, 54, Math.PI, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
         // Glowing Amber Cyber-Visor Eye!
         ctx.fillStyle = en.charge > 0 ? '#ff2a44' : '#ffd229';
         roundRect(ctx, -84, -372, 52, 20, 8);
@@ -4040,21 +4088,28 @@
         ctx.fill();
 
         ctx.save();
-        const shakeX = flash ? (Math.random() - 0.5) * 10 : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0);
+        const kParts = typeof en.partsLeft === 'number' ? en.partsLeft : 5;
+        const kBreakShake = (en.partBreakAnim || 0) > 0 ? (Math.random() - 0.5) * 16 : 0;
+        const shakeX = kBreakShake || (flash ? (Math.random() - 0.5) * 10 : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0));
         ctx.translate(shakeX, hover);
         ctx.scale(flipX * (flash ? 1.03 : 1), flash ? 0.97 : 1);
 
         // 6 Colossal Writhing Biomechanical Tentacles!
+        // PART 1 (parts < 5) snaps off outer pair (idx 0, 5); PART 2 (parts < 4) snaps off side pair (idx 1, 4)!
         ctx.lineCap = 'round';
         const tentSpecs = [
-          { sx: -110, ex: -195, c1x: -185, c1y: -120, ph: 0.0, col: '#4a148c' },
-          { sx: -65,  ex: -115, c1x: -125, c1y: -90,  ph: 1.1, col: '#6a1b9a' },
-          { sx: -20,  ex: -35,  c1x: -55,  c1y: -85,  ph: 2.2, col: '#7b2cbf' },
-          { sx: 30,   ex: 55,   c1x: 75,   c1y: -90,  ph: 3.3, col: '#6a1b9a' },
-          { sx: 80,   ex: 140,  c1x: 155,  c1y: -105, ph: 4.4, col: '#7b2cbf' },
-          { sx: 118,  ex: 205,  c1x: 210,  c1y: -130, ph: 5.5, col: '#4a148c' }
+          { sx: -110, ex: -195, c1x: -185, c1y: -120, ph: 0.0, col: '#4a148c', minParts: 5 },
+          { sx: -65,  ex: -115, c1x: -125, c1y: -90,  ph: 1.1, col: '#6a1b9a', minParts: 4 },
+          { sx: -20,  ex: -35,  c1x: -55,  c1y: -85,  ph: 2.2, col: '#7b2cbf', minParts: 1 },
+          { sx: 30,   ex: 55,   c1x: 75,   c1y: -90,  ph: 3.3, col: '#6a1b9a', minParts: 1 },
+          { sx: 80,   ex: 140,  c1x: 155,  c1y: -105, ph: 4.4, col: '#7b2cbf', minParts: 4 },
+          { sx: 118,  ex: 205,  c1x: 210,  c1y: -130, ph: 5.5, col: '#4a148c', minParts: 5 }
         ];
         for (const ts of tentSpecs) {
+          if (kParts < ts.minParts) {
+            this._drawBrokenPartSocket(ctx, ts.sx, -206, 22, 'cyber', t);
+            continue;
+          }
           const wv = isWebLocked ? 0 : Math.sin(t * 4.5 + ts.ph) * 26;
           ctx.strokeStyle = INK;
           ctx.lineWidth = 36;
@@ -4088,16 +4143,20 @@
         ctx.fill();
         ctx.stroke();
 
-        // Armored Obsidian Cyber-Crown Fins!
-        ctx.fillStyle = '#1e2236';
-        for (const [fx, fy, rot] of [[-95, -365, -0.5], [0, -408, 0], [95, -365, 0.5]]) {
-          ctx.save();
-          ctx.translate(fx, fy);
-          ctx.rotate(rot);
-          ctx.beginPath();
-          ctx.moveTo(-24, 24); ctx.lineTo(0, -34); ctx.lineTo(24, 24); ctx.closePath();
-          ctx.fill(); ctx.stroke();
-          ctx.restore();
+        // PART 3 (parts >= 3): Armored Obsidian Cyber-Crown Fins!
+        if (kParts >= 3) {
+          ctx.fillStyle = '#1e2236';
+          for (const [fx, fy, rot] of [[-95, -365, -0.5], [0, -408, 0], [95, -365, 0.5]]) {
+            ctx.save();
+            ctx.translate(fx, fy);
+            ctx.rotate(rot);
+            ctx.beginPath();
+            ctx.moveTo(-24, 24); ctx.lineTo(0, -34); ctx.lineTo(24, 24); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+          }
+        } else {
+          this._drawBrokenPartSocket(ctx, 0, -396, 26, 'cyber', t);
         }
 
         // Glowing Electric-Cyan Forehead Bio-Core!
@@ -4120,11 +4179,15 @@
           ctx.fill();
         }
 
-        // Armored Plasma Cannon Beak below Eyes!
-        ctx.fillStyle = '#191b2b';
-        ctx.beginPath();
-        ctx.moveTo(-64, -242); ctx.lineTo(-22, -198); ctx.lineTo(20, -242); ctx.closePath();
-        ctx.fill(); ctx.stroke();
+        // PART 4 (parts >= 2): Armored Plasma Cannon Beak! When broken, exposes blazing cyan core!
+        if (kParts >= 2) {
+          ctx.fillStyle = '#191b2b';
+          ctx.beginPath();
+          ctx.moveTo(-64, -242); ctx.lineTo(-22, -198); ctx.lineTo(20, -242); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else {
+          this._drawBrokenPartSocket(ctx, -22, -225, 34, 'cyber', t);
+        }
         if ((en.charge || 0) > 0.1) {
           const r = 18 + en.charge * 46;
           const pg = ctx.createRadialGradient(-22, -225, 4, -22, -225, r);
@@ -4168,24 +4231,30 @@
         ctx.fill();
 
         ctx.save();
-        const shakeX = flash ? (Math.random() - 0.5) * 10 : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0);
+        const wParts = typeof en.partsLeft === 'number' ? en.partsLeft : 5;
+        const wBreakShake = (en.partBreakAnim || 0) > 0 ? (Math.random() - 0.5) * 16 : 0;
+        const shakeX = wBreakShake || (flash ? (Math.random() - 0.5) * 10 : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0));
         ctx.translate(shakeX, -bob);
         ctx.scale(flipX * (flash ? 1.03 : 1), flash ? 0.97 : 1);
 
-        // Giant Bushy Crystal-Ice Wolf Tail whipping behind!
-        const tailWag = isWebLocked ? 0 : Math.sin(t * 5.5 + en.id) * 16;
-        ctx.fillStyle = '#9be8ff';
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.moveTo(118, -175);
-        ctx.quadraticCurveTo(215, -245 + tailWag, 245, -160 + tailWag);
-        ctx.quadraticCurveTo(205, -125 + tailWag, 128, -135);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        // PART 1 (parts >= 5): Giant Bushy Crystal-Ice Wolf Tail whipping behind!
+        if (wParts >= 5) {
+          const tailWag = isWebLocked ? 0 : Math.sin(t * 5.5 + en.id) * 16;
+          ctx.fillStyle = '#9be8ff';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(118, -175);
+          ctx.quadraticCurveTo(215, -245 + tailWag, 245, -160 + tailWag);
+          ctx.quadraticCurveTo(205, -125 + tailWag, 128, -135);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          this._drawBrokenPartSocket(ctx, 134, -162, 28, 'ice', t);
+        }
 
-        // Muscular Frosted Back & Front Legs with Giant Ice Claws!
+        // Muscular Frosted Back & Front Legs (PART 4 breaks razor ice claws!)
         const legs = [
           { x: -102, off: stride * 18, col: '#58b4e3' },
           { x: 96,   off: -stride * 18, col: '#58b4e3' },
@@ -4199,15 +4268,17 @@
           roundRect(ctx, lg.x - 28 + lg.off * 0.4, -148, 56, 145, 20);
           ctx.fill();
           ctx.stroke();
-          // Razor frost claws at paw tip
-          ctx.fillStyle = '#e0fbff';
-          ctx.beginPath();
-          ctx.moveTo(lg.x - 28 + lg.off * 0.4, -8);
-          ctx.lineTo(lg.x - 46 + lg.off * 0.4, -2);
-          ctx.lineTo(lg.x - 16 + lg.off * 0.4, -2);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
+          // Razor frost claws at paw tip (breaks off at Part 4!)
+          if (wParts >= 2) {
+            ctx.fillStyle = '#e0fbff';
+            ctx.beginPath();
+            ctx.moveTo(lg.x - 28 + lg.off * 0.4, -8);
+            ctx.lineTo(lg.x - 46 + lg.off * 0.4, -2);
+            ctx.lineTo(lg.x - 16 + lg.off * 0.4, -2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
         }
 
         // Massive Furred Frost-Wolf Torso!
@@ -4219,29 +4290,42 @@
         ctx.fill();
         ctx.stroke();
 
-        // Snow-White Shaggy Chest Ruff
-        ctx.fillStyle = '#e6fbff';
-        ctx.beginPath();
-        ctx.ellipse(-78, -186, 76, 68, 0.15, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        // Exposed glowing frost fissures when Part 4 breaks!
+        if (wParts < 2) {
+          this._drawBrokenPartSocket(ctx, -6, -180, 38, 'ice', t);
+        }
 
-        // Translucent Crystal-Ice Spine Spikes running down his back & mane!
-        ctx.fillStyle = '#7ee8ff';
-        for (const [sx, sy, sh, rot] of [
-          [-75, -264, 72, -0.45],
-          [-26, -278, 86, -0.2],
-          [32, -268, 76, 0.1],
-          [88, -252, 62, 0.35]
-        ]) {
-          ctx.save();
-          ctx.translate(sx, sy);
-          ctx.rotate(rot);
+        // PART 3 (parts >= 3): Snow-White Shaggy Chest Ruff!
+        if (wParts >= 3) {
+          ctx.fillStyle = '#e6fbff';
           ctx.beginPath();
-          ctx.moveTo(-22, 22); ctx.lineTo(0, -sh); ctx.lineTo(22, 22); ctx.closePath();
+          ctx.ellipse(-78, -186, 76, 68, 0.15, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
-          ctx.restore();
+        } else {
+          this._drawBrokenPartSocket(ctx, -78, -190, 26, 'ice', t);
+        }
+
+        // PART 2 (parts >= 4): Translucent Crystal-Ice Spine Spikes running down his back & mane!
+        if (wParts >= 4) {
+          ctx.fillStyle = '#7ee8ff';
+          for (const [sx, sy, sh, rot] of [
+            [-75, -264, 72, -0.45],
+            [-26, -278, 86, -0.2],
+            [32, -268, 76, 0.1],
+            [88, -252, 62, 0.35]
+          ]) {
+            ctx.save();
+            ctx.translate(sx, sy);
+            ctx.rotate(rot);
+            ctx.beginPath();
+            ctx.moveTo(-22, 22); ctx.lineTo(0, -sh); ctx.lineTo(22, 22); ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+        } else {
+          this._drawBrokenPartSocket(ctx, 8, -262, 28, 'ice', t);
         }
 
         // Fierce Towering Dire-Wolf Head (facing LEFT in local space!)
@@ -4251,14 +4335,16 @@
         ctx.fill();
         ctx.stroke();
 
-        // Pointed Frost Ears
-        for (const [ex, ey] of [[-110, -288], [-82, -282]]) {
-          ctx.fillStyle = '#4ba6d9';
-          ctx.beginPath();
-          ctx.moveTo(ex - 20, ey + 14); ctx.lineTo(ex + 6, ey - 54); ctx.lineTo(ex + 22, ey + 16);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
+        // Pointed Frost Ears (part of Part 3!)
+        if (wParts >= 3) {
+          for (const [ex, ey] of [[-110, -288], [-82, -282]]) {
+            ctx.fillStyle = '#4ba6d9';
+            ctx.beginPath();
+            ctx.moveTo(ex - 20, ey + 14); ctx.lineTo(ex + 6, ey - 54); ctx.lineTo(ex + 22, ey + 16);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
         }
 
         // Snarling Wolf Snout & Glowing Cyan Ice Breath Charge!
@@ -4313,7 +4399,9 @@
 
         ctx.translate(cx, bottomY);
         ctx.save();
-        const shakeX = flash ? (Math.random() - 0.5) * 10 : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0);
+        const dParts = typeof en.partsLeft === 'number' ? en.partsLeft : 5;
+        const dBreakShake = (en.partBreakAnim || 0) > 0 ? (Math.random() - 0.5) * 16 : 0;
+        const shakeX = dBreakShake || (flash ? (Math.random() - 0.5) * 10 : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0));
         ctx.translate(shakeX, 0);
         ctx.scale(flipX * (flash ? 1.03 : 1), flash ? 0.97 : 1);
 
@@ -4326,64 +4414,81 @@
         ctx.arc(0, -170, 245, 0, Math.PI * 2);
         ctx.fill();
 
-        // HUGE Back Bat-Dragon Wing!
-        const wyBack = -225 + flap * 95;
-        ctx.fillStyle = '#8e0b1a';
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.moveTo(12, -195);
-        ctx.lineTo(135, wyBack - 95);
-        ctx.lineTo(255, wyBack - 25);
-        ctx.quadraticCurveTo(180, wyBack + 28, 145, wyBack + 75);
-        ctx.quadraticCurveTo(90, wyBack + 25, 35, -145);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Sweeping Barbed Dragon Tail!
-        const tailSway = isWebLocked ? 0 : Math.sin(t * 5 + en.id) * 22;
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 34;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(95, -138);
-        ctx.quadraticCurveTo(190, -110 + tailSway, 265, -165 - tailSway);
-        ctx.stroke();
-        ctx.strokeStyle = flash ? '#ffffff' : '#d61426';
-        ctx.lineWidth = 22;
-        ctx.stroke();
-        // Golden spear tip on tail
-        ctx.fillStyle = '#ffd229';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(252, -178 - tailSway);
-        ctx.lineTo(298, -174 - tailSway);
-        ctx.lineTo(260, -148 - tailSway);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Dangling Armored Dragon Claws!
-        ctx.fillStyle = '#a80f1e';
-        for (const [cxp, cyp] of [[-58, -68], [46, -64]]) {
-          roundRect(ctx, cxp - 22, cyp - 42, 44, 62, 16);
+        // PART 4 (parts >= 2): HUGE Back Bat-Dragon Wing!
+        if (dParts >= 2) {
+          const wyBack = -225 + flap * 95;
+          ctx.fillStyle = '#8e0b1a';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(12, -195);
+          ctx.lineTo(135, wyBack - 95);
+          ctx.lineTo(255, wyBack - 25);
+          ctx.quadraticCurveTo(180, wyBack + 28, 145, wyBack + 75);
+          ctx.quadraticCurveTo(90, wyBack + 25, 35, -145);
+          ctx.closePath();
           ctx.fill();
           ctx.stroke();
+        } else {
+          this._drawBrokenPartSocket(ctx, 30, -194, 30, 'fire', t);
         }
 
-        // Massive Crimson Dragon Torso + Golden Armored Belly Plates!
+        // PART 1 (parts >= 5): Sweeping Barbed Dragon Tail!
+        if (dParts >= 5) {
+          const tailSway = isWebLocked ? 0 : Math.sin(t * 5 + en.id) * 22;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 34;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(95, -138);
+          ctx.quadraticCurveTo(190, -110 + tailSway, 265, -165 - tailSway);
+          ctx.stroke();
+          ctx.strokeStyle = flash ? '#ffffff' : '#d61426';
+          ctx.lineWidth = 22;
+          ctx.stroke();
+          // Golden spear tip on tail
+          ctx.fillStyle = '#ffd229';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(252, -178 - tailSway);
+          ctx.lineTo(298, -174 - tailSway);
+          ctx.lineTo(260, -148 - tailSway);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          this._drawBrokenPartSocket(ctx, 118, -144, 26, 'fire', t);
+        }
+
+        // PART 3 (parts >= 3): Dangling Armored Dragon Claws!
+        if (dParts >= 3) {
+          ctx.fillStyle = '#a80f1e';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 5;
+          for (const [cxp, cyp] of [[-58, -68], [46, -64]]) {
+            roundRect(ctx, cxp - 22, cyp - 42, 44, 62, 16);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+
+        // Massive Crimson Dragon Torso + Golden Armored Belly Plates (Part 3 rips belly scales!)
         ctx.fillStyle = flash ? '#ffffff' : '#e0162b';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6;
         ctx.beginPath();
         ctx.ellipse(8, -155, 132, 76, -0.14, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        // Golden belly scales
-        ctx.fillStyle = '#ffd229';
-        ctx.beginPath();
-        ctx.ellipse(-6, -122, 92, 34, -0.12, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        if (dParts >= 3) {
+          ctx.fillStyle = '#ffd229';
+          ctx.beginPath();
+          ctx.ellipse(-6, -122, 92, 34, -0.12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          this._drawBrokenPartSocket(ctx, -6, -124, 34, 'fire', t);
+        }
 
         // HUGE Front Crimson-and-Gold Flapping Dragon Wing!
         const wyFront = -235 + flap * 115;
@@ -4418,18 +4523,22 @@
         ctx.lineWidth = 50;
         ctx.stroke();
 
-        // Curved Obsidian Dragon Horns!
-        ctx.fillStyle = '#181824';
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 5;
-        for (const [hx, hy, rot] of [[-138, -276, 0.35], [-114, -270, 0.55]]) {
-          ctx.save();
-          ctx.translate(hx, hy);
-          ctx.rotate(rot);
-          ctx.beginPath();
-          ctx.moveTo(-14, 14); ctx.lineTo(12, -62); ctx.lineTo(20, 14); ctx.closePath();
-          ctx.fill(); ctx.stroke();
-          ctx.restore();
+        // PART 2 (parts >= 4): Curved Obsidian Dragon Horns!
+        if (dParts >= 4) {
+          ctx.fillStyle = '#181824';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 5;
+          for (const [hx, hy, rot] of [[-138, -276, 0.35], [-114, -270, 0.55]]) {
+            ctx.save();
+            ctx.translate(hx, hy);
+            ctx.rotate(rot);
+            ctx.beginPath();
+            ctx.moveTo(-14, 14); ctx.lineTo(12, -62); ctx.lineTo(20, 14); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+          }
+        } else {
+          this._drawBrokenPartSocket(ctx, -132, -276, 20, 'fire', t);
         }
 
         // Roaring Dragon Skull & Blazing Jaws!
@@ -4497,23 +4606,29 @@
         ctx.fill();
 
         ctx.save();
-        const shakeX = flash ? (Math.random() - 0.5) * 10 : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0);
+        const qParts = typeof en.partsLeft === 'number' ? en.partsLeft : 5;
+        const qBreakShake = (en.partBreakAnim || 0) > 0 ? (Math.random() - 0.5) * 16 : 0;
+        const shakeX = qBreakShake || (flash ? (Math.random() - 0.5) * 10 : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0));
         ctx.translate(shakeX, hover);
         ctx.scale(flipX * (flash ? 1.03 : 1), flash ? 0.97 : 1);
 
-        // Flowing Shimmering Glacier Cloak behind Her!
-        ctx.fillStyle = '#0f6ba8';
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.moveTo(-45, -295);
-        ctx.lineTo(138, -28);
-        ctx.lineTo(62, -10);
-        ctx.lineTo(18, -32);
-        ctx.lineTo(-125, -18);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        // PART 1 (parts >= 5): Flowing Shimmering Glacier Cloak behind Her!
+        if (qParts >= 5) {
+          ctx.fillStyle = '#0f6ba8';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(-45, -295);
+          ctx.lineTo(138, -28);
+          ctx.lineTo(62, -10);
+          ctx.lineTo(18, -32);
+          ctx.lineTo(-125, -18);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          this._drawBrokenPartSocket(ctx, 56, -245, 22, 'ice', t);
+        }
 
         // Towering Crystalline Ice Gown (with jagged icicle hem!)
         const gownGrad = ctx.createLinearGradient(0, -305, 0, -16);
@@ -4521,6 +4636,8 @@
         gownGrad.addColorStop(0.5, flash ? '#ffffff' : '#38bdf8');
         gownGrad.addColorStop(1, '#0284c7');
         ctx.fillStyle = gownGrad;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6;
         ctx.beginPath();
         ctx.moveTo(-46, -292);
         ctx.lineTo(48, -292);
@@ -4534,16 +4651,21 @@
         ctx.fill();
         ctx.stroke();
 
-        // Sharp Crystal Shoulder Pauldrons!
-        ctx.fillStyle = '#d9fbff';
-        for (const [sx, dirS] of [[-58, -1], [58, 1]]) {
-          ctx.beginPath();
-          ctx.moveTo(sx - dirS * 14, -278);
-          ctx.lineTo(sx + dirS * 54, -324);
-          ctx.lineTo(sx + dirS * 24, -252);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
+        // PART 2 (parts >= 4): Sharp Crystal Shoulder Pauldrons!
+        if (qParts >= 4) {
+          ctx.fillStyle = '#d9fbff';
+          for (const [sx, dirS] of [[-58, -1], [58, 1]]) {
+            ctx.beginPath();
+            ctx.moveTo(sx - dirS * 14, -278);
+            ctx.lineTo(sx + dirS * 54, -324);
+            ctx.lineTo(sx + dirS * 24, -252);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+        } else {
+          this._drawBrokenPartSocket(ctx, -56, -284, 18, 'ice', t);
+          this._drawBrokenPartSocket(ctx, 56, -284, 18, 'ice', t);
         }
 
         // Regal Frost Empress Head + Pale Ice Face + Glowing Cyan Eyes!
@@ -4563,24 +4685,30 @@
         ctx.fill();
         ctx.stroke();
 
-        // Jagged Diamond-Ice Royal Crown!
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 4.5;
-        ctx.beginPath();
-        ctx.moveTo(-52, -372);
-        ctx.lineTo(-44, -426);
-        ctx.lineTo(-22, -392);
-        ctx.lineTo(-4, -448);
-        ctx.lineTo(16, -392);
-        ctx.lineTo(38, -424);
-        ctx.lineTo(44, -372);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        // PART 3 (parts >= 3): Jagged Diamond-Ice Royal Crown!
+        if (qParts >= 3) {
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.moveTo(-52, -372);
+          ctx.lineTo(-44, -426);
+          ctx.lineTo(-22, -392);
+          ctx.lineTo(-4, -448);
+          ctx.lineTo(16, -392);
+          ctx.lineTo(38, -424);
+          ctx.lineTo(44, -372);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          this._drawBrokenPartSocket(ctx, -6, -394, 20, 'ice', t);
+        }
 
         // Glowing Luminous Ice-Blue Eyes & Regal Smirk
         ctx.fillStyle = '#00e5ff';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 4.5;
         ctx.beginPath();
         ctx.ellipse(-28, -346, 11, 7, -0.1, 0, Math.PI * 2);
         ctx.ellipse(4, -346, 11, 7, 0.1, 0, Math.PI * 2);
@@ -4592,7 +4720,7 @@
         ctx.arc(-14, -322, 14, 0.15, Math.PI - 0.15);
         ctx.stroke();
 
-        // Outstretched Arm Wielding Her GIANT CRYSTAL FROST SCEPTER!
+        // Outstretched Arm!
         ctx.strokeStyle = INK;
         ctx.lineWidth = 24;
         ctx.lineCap = 'round';
@@ -4604,41 +4732,45 @@
         ctx.lineWidth = 14;
         ctx.stroke();
 
-        // Crystal Scepter Staff + Spinning Glowing Snowflake-Diamond Orb!
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 14;
-        ctx.beginPath();
-        ctx.moveTo(-112, -72);
-        ctx.lineTo(-124, -342);
-        ctx.stroke();
-        ctx.strokeStyle = '#7ee8ff';
-        ctx.lineWidth = 7;
-        ctx.stroke();
+        // PART 4 (parts >= 2): GIANT CRYSTAL FROST SCEPTER & Diamond Orb! When broken, icy vortex swirls in her bare hand!
+        if (qParts >= 2) {
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 14;
+          ctx.beginPath();
+          ctx.moveTo(-112, -72);
+          ctx.lineTo(-124, -342);
+          ctx.stroke();
+          ctx.strokeStyle = '#7ee8ff';
+          ctx.lineWidth = 7;
+          ctx.stroke();
 
-        const orbX = -126;
-        const orbY = -358;
-        const orbR = 32 + (en.charge || 0) * 34;
-        const og = ctx.createRadialGradient(orbX, orbY, 4, orbX, orbY, orbR * 1.6);
-        og.addColorStop(0, '#ffffff');
-        og.addColorStop(0.45, '#7ee8ff');
-        og.addColorStop(1, 'rgba(0, 180, 255, 0)');
-        ctx.fillStyle = og;
-        ctx.beginPath();
-        ctx.arc(orbX, orbY, orbR * 1.6, 0, Math.PI * 2);
-        ctx.fill();
+          const orbX = -126;
+          const orbY = -358;
+          const orbR = 32 + (en.charge || 0) * 34;
+          const og = ctx.createRadialGradient(orbX, orbY, 4, orbX, orbY, orbR * 1.6);
+          og.addColorStop(0, '#ffffff');
+          og.addColorStop(0.45, '#7ee8ff');
+          og.addColorStop(1, 'rgba(0, 180, 255, 0)');
+          ctx.fillStyle = og;
+          ctx.beginPath();
+          ctx.arc(orbX, orbY, orbR * 1.6, 0, Math.PI * 2);
+          ctx.fill();
 
-        // Diamond Crystal Tip
-        ctx.fillStyle = '#e0fbff';
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(orbX, orbY - 34);
-        ctx.lineTo(orbX + 24, orbY);
-        ctx.lineTo(orbX, orbY + 34);
-        ctx.lineTo(orbX - 24, orbY);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+          // Diamond Crystal Tip
+          ctx.fillStyle = '#e0fbff';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(orbX, orbY - 34);
+          ctx.lineTo(orbX + 24, orbY);
+          ctx.lineTo(orbX, orbY + 34);
+          ctx.lineTo(orbX - 24, orbY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          this._drawBrokenPartSocket(ctx, -120, -242, 32, 'ice', t);
+        }
 
         if ((en.webStacks || 0) > 0) {
           this._drawTrexProgressiveWebs(ctx, en, 400, 420, t);
@@ -5234,34 +5366,95 @@
       } else if (isGiant && (en.webStacks || 0) > 0) {
         this._drawTrexWebBadge(ctx, en, t);
       }
-      if (en.type === 'lava_kaiju') {
-        this._drawLavaPartsBadge(ctx, en, t);
+      if (isGiant) {
+        this._drawKaijuPartsBadge(ctx, en, t);
       }
     }
 
-    _drawLavaPartsBadge(ctx, en, t) {
+    _drawBrokenPartSocket(ctx, x, y, rad, theme, t) {
+      ctx.save();
+      ctx.translate(x, y);
+      const isIce = theme === 'ice';
+      const isFire = theme === 'fire';
+      const innerCol = isIce ? '#ffffff' : (isFire ? '#ffd229' : '#7ee8ff');
+      const midCol = isIce ? '#38bdf8' : (isFire ? '#ff5a00' : '#21d4fd');
+      const rimCol = isIce ? '#0c4a6e' : (isFire ? '#4a1214' : '#181b2c');
+
+      const g = ctx.createRadialGradient(0, 0, 3, 0, 0, rad * 1.45);
+      g.addColorStop(0, innerCol);
+      g.addColorStop(0.45, midCol);
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, rad * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Jagged torn battle-damage crater
+      ctx.fillStyle = rimCol;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const a = (Math.PI * 2 * k) / 8;
+        const rr = rad * (k % 2 === 0 ? 0.95 : 0.58);
+        if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Animated crackling sparks / frost glints / embers jumping out of the broken joint!
+      ctx.strokeStyle = innerCol;
+      ctx.lineWidth = 3;
+      for (let s = 0; s < 3; s++) {
+        const a = t * (isIce ? 2.5 : 8.5) + s * 2.1;
+        const len = rad * (0.85 + Math.sin(t * 22 + s) * 0.35);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * len * 0.55 + Math.sin(a) * 6, Math.sin(a) * len * 0.55 - Math.cos(a) * 6);
+        ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    _drawKaijuPartsBadge(ctx, en, t) {
       const cx = en.x + en.w / 2;
       const hasWebBadge = (en.webStacks || 0) > 0;
       const by = en.y - (hasWebBadge ? 92 : 42);
-      const parts = typeof en.partsLeft === 'number' ? en.partsLeft : Math.max(1, Math.ceil((en.hp || 1) / 100));
+      const parts = typeof en.partsLeft === 'number'
+        ? en.partsLeft
+        : Math.max(1, Math.ceil(((en.hp || 1) / Math.max(1, en.maxHp || 1)) * 5 - 1e-6));
       const pulse = (en.partBreakAnim || 0) > 0 ? 1 + Math.sin(t * 28) * 0.1 : 1;
+
+      const styles = {
+        lava_kaiju:   { icon: '🌋', border: '#ff6200', fill: '#ff5a00', rim: '#ffd229', bg: 'rgba(26, 12, 16, 0.92)' },
+        trex:         { icon: '🤖', border: '#21d4fd', fill: '#e6192e', rim: '#7ee8ff', bg: 'rgba(14, 20, 38, 0.92)' },
+        mega_gorilla: { icon: '🦍', border: '#c77dff', fill: '#9b5de5', rim: '#ffd229', bg: 'rgba(22, 14, 38, 0.92)' },
+        kraken_mech:  { icon: '🐙', border: '#21d4fd', fill: '#7b2cbf', rim: '#7ee8ff', bg: 'rgba(18, 12, 38, 0.92)' },
+        ice_wolf:     { icon: '🐺', border: '#7ee8ff', fill: '#38bdf8', rim: '#ffffff', bg: 'rgba(10, 26, 46, 0.92)' },
+        red_dragon:   { icon: '🐉', border: '#ff5a00', fill: '#e6192e', rim: '#ffd229', bg: 'rgba(30, 10, 14, 0.92)' },
+        ice_queen:    { icon: '👑', border: '#7ee8ff', fill: '#00c6ff', rim: '#ffffff', bg: 'rgba(10, 26, 48, 0.92)' }
+      };
+      const st = styles[en.type] || styles.lava_kaiju;
 
       ctx.save();
       ctx.translate(cx, by);
       ctx.scale(pulse, pulse);
 
-      ctx.fillStyle = 'rgba(26, 12, 16, 0.92)';
-      ctx.strokeStyle = '#ff6200';
+      ctx.fillStyle = st.bg;
+      ctx.strokeStyle = st.border;
       ctx.lineWidth = 3.5;
       roundRect(ctx, -138, -22, 276, 40, 14);
       ctx.fill();
       ctx.stroke();
 
       ctx.font = '900 15px "Trebuchet MS", sans-serif';
-      ctx.fillStyle = '#ffd229';
+      ctx.fillStyle = st.rim;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`🌋 PARTES ${parts}/5`, -124, -1);
+      ctx.fillText(`${st.icon} PARTES ${parts}/5`, -124, -1);
 
       for (let i = 0; i < 5; i++) {
         const intact = i < parts;
@@ -5273,9 +5466,9 @@
         ctx.lineTo(dx - 6, 9);
         ctx.lineTo(dx - 9, -2);
         ctx.closePath();
-        ctx.fillStyle = intact ? '#ff5a00' : '#2d252b';
+        ctx.fillStyle = intact ? st.fill : '#282534';
         ctx.fill();
-        ctx.strokeStyle = intact ? '#ffd229' : '#574a54';
+        ctx.strokeStyle = intact ? st.rim : '#555269';
         ctx.lineWidth = 2.4;
         ctx.stroke();
       }
@@ -5285,95 +5478,319 @@
 
     _drawFallingPart(ctx, fp, t) {
       const alpha = fp.life < 0.7 ? Math.max(0, fp.life / 0.7) : 1;
+      const type = fp.enType || 'lava_kaiju';
+      const n = fp.partNum || 1;
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(fp.x, fp.y);
       ctx.rotate(fp.rot || 0);
 
-      // Fiery glow around the detached volcanic body chunk!
+      // Themed aura glow around every tumbling broken Kaiju body chunk!
+      const glowCol = (type === 'ice_wolf' || type === 'ice_queen')
+        ? 'rgba(110, 235, 255, 0.55)'
+        : ((type === 'mega_gorilla' || type === 'kraken_mech' || type === 'trex')
+          ? 'rgba(155, 93, 229, 0.45)'
+          : 'rgba(255, 130, 20, 0.55)');
       const fg = ctx.createRadialGradient(0, 0, 8, 0, 0, fp.r * 1.4);
-      fg.addColorStop(0, 'rgba(255, 130, 20, 0.55)');
-      fg.addColorStop(1, 'rgba(255, 50, 0, 0)');
+      fg.addColorStop(0, glowCol);
+      fg.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = fg;
       ctx.beginPath();
       ctx.arc(0, 0, fp.r * 1.4, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = '#362a31';
       ctx.strokeStyle = INK;
-      ctx.lineWidth = 5.5;
+      ctx.lineWidth = 5;
 
-      if (fp.partNum === 1 || fp.partNum === 2) {
-        // Tumbling Giant Molten Fist Arm!
-        roundRect(ctx, -36, -64, 72, 92, 22);
-        ctx.fill(); ctx.stroke();
-        roundRect(ctx, -44, 14, 88, 56, 20);
-        ctx.fill(); ctx.stroke();
-        // Glowing lava fracture & knuckle claws
-        ctx.strokeStyle = '#ff6200';
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.moveTo(-6, -54); ctx.lineTo(10, -8); ctx.lineTo(-4, 46);
-        ctx.stroke();
-        ctx.strokeStyle = '#ffd229';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-        ctx.fillStyle = '#ff5a00';
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 3.5;
-        for (const kx of [-24, 0, 24]) {
+      if (type === 'mega_gorilla') {
+        if (n === 1 || n === 2) {
+          // Tumbling Giant Cyber-Gorilla Fist Arm!
+          ctx.fillStyle = '#2a2c3d';
+          roundRect(ctx, -34, -62, 68, 86, 22);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#a663ff';
+          roundRect(ctx, -42, 14, 84, 54, 18);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ffd229';
+          ctx.fillRect(-30, 32, 60, 12);
+        } else if (n === 3) {
+          // Tumbling Silver Cyber Shoulder Pauldron & Helmet Crest!
+          ctx.fillStyle = '#8b96ad';
+          roundRect(ctx, -50, -30, 100, 58, 18);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ffd229';
+          ctx.fillRect(-32, -8, 64, 12);
+        } else {
+          // Tumbling Silver Cyber Chest Plate / Reactor!
+          ctx.fillStyle = '#5c667d';
+          roundRect(ctx, -54, -38, 108, 76, 18);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#c77dff';
           ctx.beginPath();
-          ctx.moveTo(kx - 9, 68); ctx.lineTo(kx, 90); ctx.lineTo(kx + 9, 68); ctx.closePath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
           ctx.fill(); ctx.stroke();
         }
-      } else if (fp.partNum === 3) {
-        // Tumbling Twin Volcanic Horn Spire!
-        ctx.beginPath();
-        ctx.moveTo(-48, 36);
-        ctx.lineTo(-28, -56);
-        ctx.lineTo(6, -16);
-        ctx.lineTo(36, -58);
-        ctx.lineTo(50, 36);
-        ctx.closePath();
-        ctx.fill(); ctx.stroke();
-        ctx.strokeStyle = '#ff6200';
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.moveTo(-26, 26); ctx.lineTo(-20, -34);
-        ctx.moveTo(28, 26); ctx.lineTo(30, -36);
-        ctx.stroke();
-      } else if (fp.partNum === 4) {
-        // Tumbling Cracked Obsidian Chest Armor Slab!
-        ctx.beginPath();
-        ctx.moveTo(-62, -38);
-        ctx.lineTo(0, -56);
-        ctx.lineTo(62, -38);
-        ctx.lineTo(50, 44);
-        ctx.lineTo(0, 56);
-        ctx.lineTo(-50, 44);
-        ctx.closePath();
-        ctx.fill(); ctx.stroke();
-        ctx.strokeStyle = '#ffd229';
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.moveTo(-42, -20); ctx.lineTo(0, 0); ctx.lineTo(44, -14);
-        ctx.moveTo(0, -48); ctx.lineTo(0, 48);
-        ctx.stroke();
-      } else {
-        // Final Volcanic Head / Core Rock Chunk!
-        ctx.beginPath();
-        for (let k = 0; k < 8; k++) {
-          const a = (Math.PI * 2 * k) / 8;
-          const rr = fp.r * (k % 2 === 0 ? 1.05 : 0.78);
-          if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
-          else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      } else if (type === 'kraken_mech') {
+        if (n === 1 || n === 2) {
+          // Tumbling Giant Purple Tentacle with Glowing Cyan Suckers!
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 34;
+          ctx.beginPath();
+          ctx.moveTo(-48, -32);
+          ctx.quadraticCurveTo(0, 28, 52, -16);
+          ctx.stroke();
+          ctx.strokeStyle = '#6a1b9a';
+          ctx.lineWidth = 22;
+          ctx.stroke();
+          ctx.fillStyle = '#21d4fd';
+          for (const [sx, sy] of [[-24, -8], [4, 6], [30, -4]]) {
+            ctx.beginPath();
+            ctx.arc(sx, sy, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (n === 3) {
+          // Tumbling Obsidian Cyber-Crown Fin!
+          ctx.fillStyle = '#1e2236';
+          ctx.beginPath();
+          ctx.moveTo(-42, 36); ctx.lineTo(0, -52); ctx.lineTo(42, 36); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#21d4fd';
+          ctx.beginPath();
+          ctx.arc(0, 8, 12, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Tumbling Armored Plasma Beak / Dome Piece!
+          ctx.fillStyle = '#191b2b';
+          ctx.beginPath();
+          ctx.moveTo(-48, -28); ctx.lineTo(0, 44); ctx.lineTo(48, -28); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#21d4fd';
+          ctx.beginPath();
+          ctx.arc(0, -8, 16, 0, Math.PI * 2);
+          ctx.fill();
         }
-        ctx.closePath();
-        ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#ffd229';
-        ctx.beginPath();
-        ctx.arc(0, 0, fp.r * 0.36, 0, Math.PI * 2);
-        ctx.fill();
+      } else if (type === 'ice_wolf') {
+        if (n === 1) {
+          // Tumbling Bushy Crystal-Ice Wolf Tail!
+          ctx.fillStyle = '#9be8ff';
+          ctx.beginPath();
+          ctx.moveTo(-54, 8);
+          ctx.quadraticCurveTo(10, -48, 56, 4);
+          ctx.quadraticCurveTo(10, 38, -54, 8);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else if (n === 2) {
+          // Tumbling Cluster of Razor Ice Spine Crystals!
+          ctx.fillStyle = '#7ee8ff';
+          ctx.beginPath();
+          ctx.moveTo(-46, 36); ctx.lineTo(-22, -52); ctx.lineTo(4, -6); ctx.lineTo(28, -56); ctx.lineTo(48, 36); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else {
+          // Tumbling Frost Ear / Ice Armor / Crystal Core Shard!
+          ctx.fillStyle = '#d4f6ff';
+          ctx.beginPath();
+          ctx.moveTo(0, -52); ctx.lineTo(42, 0); ctx.lineTo(0, 52); ctx.lineTo(-42, 0); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, 0, 16, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (type === 'red_dragon') {
+        if (n === 1) {
+          // Tumbling Barbed Crimson Dragon Tail with Golden Spear Tip!
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 28;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-50, 12); ctx.quadraticCurveTo(0, -18, 38, 0);
+          ctx.stroke();
+          ctx.strokeStyle = '#d61426';
+          ctx.lineWidth = 18;
+          ctx.stroke();
+          ctx.fillStyle = '#ffd229';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(28, -18); ctx.lineTo(68, 0); ctx.lineTo(28, 18); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else if (n === 2) {
+          // Tumbling Curved Obsidian Dragon Horns!
+          ctx.fillStyle = '#181824';
+          ctx.beginPath();
+          ctx.moveTo(-40, 32); ctx.lineTo(-14, -48); ctx.lineTo(6, 26); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(2, 30); ctx.lineTo(34, -46); ctx.lineTo(46, 30); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else if (n === 4) {
+          // Tumbling Huge Ripped Crimson-and-Gold Bat-Dragon Wing!
+          ctx.fillStyle = '#c81022';
+          ctx.beginPath();
+          ctx.moveTo(-56, 30);
+          ctx.lineTo(-10, -56);
+          ctx.lineTo(62, -16);
+          ctx.quadraticCurveTo(22, 16, 6, 48);
+          ctx.quadraticCurveTo(-24, 22, -56, 30);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#ff9900';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(-10, -48); ctx.lineTo(6, 40);
+          ctx.moveTo(-10, -48); ctx.lineTo(52, -14);
+          ctx.stroke();
+        } else {
+          // Tumbling Golden Dragon Belly Scales / Dragon Jaw Chunk!
+          ctx.fillStyle = n === 3 ? '#ffd229' : '#e0162b';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 52, 34, 0, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ff6200';
+          ctx.beginPath();
+          ctx.arc(0, 0, 16, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (type === 'ice_queen') {
+        if (n === 3) {
+          // Tumbling Jagged Diamond-Ice Royal Crown!
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.moveTo(-48, 28);
+          ctx.lineTo(-40, -26);
+          ctx.lineTo(-18, 6);
+          ctx.lineTo(0, -46);
+          ctx.lineTo(18, 6);
+          ctx.lineTo(40, -24);
+          ctx.lineTo(48, 28);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else if (n === 4) {
+          // Tumbling Giant Crystal Frost Scepter + Diamond Tip!
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 14;
+          ctx.beginPath();
+          ctx.moveTo(0, 62); ctx.lineTo(0, -34);
+          ctx.stroke();
+          ctx.strokeStyle = '#7ee8ff';
+          ctx.lineWidth = 7;
+          ctx.stroke();
+          ctx.fillStyle = '#e0fbff';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(0, -68); ctx.lineTo(24, -34); ctx.lineTo(0, 0); ctx.lineTo(-24, -34); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else {
+          // Tumbling Glacier Cloak / Crystal Shoulder Shard!
+          ctx.fillStyle = n === 1 ? '#0f6ba8' : '#b5f3ff';
+          ctx.beginPath();
+          ctx.moveTo(-48, 32); ctx.lineTo(-10, -48); ctx.lineTo(48, 12); ctx.lineTo(6, 44); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        }
+      } else if (type === 'trex') {
+        // Tumbling Metallic Copper-Red & Cyan-Plasma Mecha T-Rex Cyber Armor Parts!
+        ctx.fillStyle = '#b84b2a';
+        if (n === 2) {
+          // Robotic Arm Cannon!
+          roundRect(ctx, -52, -22, 104, 44, 14);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#2d3142';
+          roundRect(ctx, 18, -14, 42, 28, 6);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#21d4fd';
+          ctx.fillRect(-32, -8, 42, 16);
+        } else if (n === 1 || n === 3) {
+          // Armored Cyber Tail / Dorsal Plasma Spines!
+          ctx.beginPath();
+          ctx.moveTo(-54, 28); ctx.lineTo(-24, -44); ctx.lineTo(12, -12); ctx.lineTo(44, -42); ctx.lineTo(54, 28); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#21d4fd';
+          ctx.fillRect(-34, 4, 68, 12);
+        } else {
+          // Copper-Red Mecha Chest Reactor Plate / Jaw!
+          roundRect(ctx, -52, -40, 104, 80, 18);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#21d4fd';
+          ctx.beginPath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+        }
+      } else {
+        // 🌋 LAVA KAIJU Tumbling Volcanic Obsidian & Molten Magma Parts!
+        ctx.fillStyle = '#362a31';
+        ctx.lineWidth = 5.5;
+        if (n === 1 || n === 2) {
+          // Tumbling Giant Molten Fist Arm!
+          roundRect(ctx, -36, -64, 72, 92, 22);
+          ctx.fill(); ctx.stroke();
+          roundRect(ctx, -44, 14, 88, 56, 20);
+          ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#ff6200';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(-6, -54); ctx.lineTo(10, -8); ctx.lineTo(-4, 46);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffd229';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.fillStyle = '#ff5a00';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 3.5;
+          for (const kx of [-24, 0, 24]) {
+            ctx.beginPath();
+            ctx.moveTo(kx - 9, 68); ctx.lineTo(kx, 90); ctx.lineTo(kx + 9, 68); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+          }
+        } else if (n === 3) {
+          // Tumbling Twin Volcanic Horn Spire!
+          ctx.beginPath();
+          ctx.moveTo(-48, 36);
+          ctx.lineTo(-28, -56);
+          ctx.lineTo(6, -16);
+          ctx.lineTo(36, -58);
+          ctx.lineTo(50, 36);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#ff6200';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(-26, 26); ctx.lineTo(-20, -34);
+          ctx.moveTo(28, 26); ctx.lineTo(30, -36);
+          ctx.stroke();
+        } else if (n === 4) {
+          // Tumbling Cracked Obsidian Chest Armor Slab!
+          ctx.beginPath();
+          ctx.moveTo(-62, -38);
+          ctx.lineTo(0, -56);
+          ctx.lineTo(62, -38);
+          ctx.lineTo(50, 44);
+          ctx.lineTo(0, 56);
+          ctx.lineTo(-50, 44);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#ffd229';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(-42, -20); ctx.lineTo(0, 0); ctx.lineTo(44, -14);
+          ctx.moveTo(0, -48); ctx.lineTo(0, 48);
+          ctx.stroke();
+        } else {
+          // Final Volcanic Head / Core Rock Chunk!
+          ctx.beginPath();
+          for (let k = 0; k < 8; k++) {
+            const a = (Math.PI * 2 * k) / 8;
+            const rr = fp.r * (k % 2 === 0 ? 1.05 : 0.78);
+            if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+            else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          }
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ffd229';
+          ctx.beginPath();
+          ctx.arc(0, 0, fp.r * 0.36, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       ctx.restore();

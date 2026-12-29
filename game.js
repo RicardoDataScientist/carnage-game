@@ -2127,6 +2127,30 @@
           }
         }
 
+        // Ambient battle-damage sparks / frost mist / lava drips on ANY Kaiju that has lost parts!
+        if (isGiant && (en.partsLeft ?? 5) < 5 && en.type !== 'lava_kaiju') {
+          const missing = 5 - (en.partsLeft ?? 5);
+          if (Math.random() < 0.08 + missing * 0.05) {
+            const isIce = en.type === 'ice_wolf' || en.type === 'ice_queen';
+            const isFire = en.type === 'red_dragon';
+            const sparkCol = isIce
+              ? (Math.random() < 0.5 ? '#b8f6ff' : '#ffffff')
+              : (isFire
+                ? (Math.random() < 0.5 ? '#ff5a00' : '#ffd229')
+                : (Math.random() < 0.5 ? '#21d4fd' : '#ffd229'));
+            this._spawnParticle(
+              en.x + en.w * (0.2 + Math.random() * 0.6),
+              en.y + en.h * (0.18 + Math.random() * 0.55),
+              (Math.random() - 0.5) * 65,
+              -55 - Math.random() * 75,
+              sparkCol,
+              4.5 + Math.random() * 3,
+              0.38,
+              Math.random() < 0.5 ? 'star' : 'circle'
+            );
+          }
+        }
+
         // Movement & AI (Completely skipped while fully Web-Trapped!)
         if (!enemyWebFrozen && (en.type === 'patrol' || en.type === 'drone')) {
           en.x += en.dir * en.speed * dt;
@@ -2909,8 +2933,8 @@
       const st = this.state;
       const p = st.player;
       en.hp = Math.max(0, (en.hp || 1) - damage);
-      if (en.type === 'lava_kaiju') {
-        this._checkLavaKaijuPartBreak(en);
+      if (this._isGiantMonster(en)) {
+        this._checkKaijuPartBreak(en);
       }
       if (en.hp <= 0) {
         if (en.type === 'trex') {
@@ -2945,108 +2969,233 @@
       this._spawnBurst(popX, popY + 25, 6, '#ffd229', 'circle');
     }
 
-    _checkLavaKaijuPartBreak(en) {
+    _getKaijuPartSpec(type) {
+      const specs = {
+        lava_kaiju: {
+          icon: '🌋',
+          spark: '#ff5a00',
+          accent: '#ffd229',
+          debris: '#2b2228',
+          popupBg: '#ff3a00',
+          sound: 'lava',
+          names: ['', 'BRAÇO ESQUERDO DE LAVA', 'BRAÇO DIREITO DE LAVA', 'COROA VULCÂNICA', 'ARMADURA DO PEITO', 'NÚCLEO DE LAVA'],
+          offsets: {
+            1: { ox: 120,  oy: -240, vx: 195,  vy: -380, r: 58 },
+            2: { ox: -125, oy: -250, vx: -225, vy: -410, r: 62 },
+            3: { ox: 18,   oy: -410, vx: 115,  vy: -475, r: 56 },
+            4: { ox: -25,  oy: -235, vx: -170, vy: -355, r: 66 },
+            5: { ox: 0,    oy: -345, vx: -95,  vy: -460, r: 64 }
+          }
+        },
+        trex: {
+          icon: '🤖',
+          spark: '#21d4fd',
+          accent: '#ffd229',
+          debris: '#b84b2a',
+          popupBg: '#e6192e',
+          sound: 'metal',
+          names: ['', 'CAUDA BLINDADA', 'CANHÃO DO BRAÇO', 'ESPINHOS DE PLASMA', 'BLINDAGEM DO PEITO', 'MANDÍBULA ROBÓTICA'],
+          offsets: {
+            1: { ox: 190,  oy: -190, vx: 235,  vy: -385, r: 58 },
+            2: { ox: -80,  oy: -245, vx: -215, vy: -390, r: 54 },
+            3: { ox: 20,   oy: -340, vx: 135,  vy: -455, r: 56 },
+            4: { ox: -35,  oy: -215, vx: -175, vy: -360, r: 62 },
+            5: { ox: -155, oy: -365, vx: -190, vy: -440, r: 60 }
+          }
+        },
+        mega_gorilla: {
+          icon: '🦍',
+          spark: '#c77dff',
+          accent: '#ffd229',
+          debris: '#5c667d',
+          popupBg: '#7b2ff7',
+          sound: 'metal',
+          names: ['', 'BRAÇO CIBORGUE ESQUERDO', 'BRAÇO CIBORGUE DIREITO', 'OMBREIRAS E CAPACETE', 'ARMADURA DO PEITO', 'REATOR CIBORGUE'],
+          offsets: {
+            1: { ox: -150, oy: -210, vx: -215, vy: -385, r: 60 },
+            2: { ox: 125,  oy: -205, vx: 215,  vy: -395, r: 62 },
+            3: { ox: 0,    oy: -355, vx: 125,  vy: -460, r: 58 },
+            4: { ox: -10,  oy: -245, vx: -165, vy: -365, r: 62 },
+            5: { ox: -24,  oy: -345, vx: -120, vy: -450, r: 58 }
+          }
+        },
+        kraken_mech: {
+          icon: '🐙',
+          spark: '#21d4fd',
+          accent: '#c77dff',
+          debris: '#5e1a99',
+          popupBg: '#6a1b9a',
+          sound: 'metal',
+          names: ['', 'TENTÁCULOS EXTERNOS', 'TENTÁCULOS LATERAIS', 'COROA DE BARBATANAS', 'BICO DE PLASMA', 'DOMO DO POLVO'],
+          offsets: {
+            1: { ox: -155, oy: -120, vx: -225, vy: -350, r: 58 },
+            2: { ox: 145,  oy: -120, vx: 220,  vy: -360, r: 58 },
+            3: { ox: 0,    oy: -405, vx: 115,  vy: -470, r: 56 },
+            4: { ox: -25,  oy: -225, vx: -185, vy: -375, r: 54 },
+            5: { ox: 0,    oy: -305, vx: -110, vy: -440, r: 64 }
+          }
+        },
+        ice_wolf: {
+          icon: '🐺',
+          spark: '#7ee8ff',
+          accent: '#ffffff',
+          debris: '#6ecbf5',
+          popupBg: '#0284c7',
+          sound: 'ice',
+          names: ['', 'CAUDA DE GELO', 'CRISTA DE CRISTAIS', 'ORELHAS E JUBA DE GELO', 'GARRAS CONGELADAS', 'CORAÇÃO DE GELO'],
+          offsets: {
+            1: { ox: 185,  oy: -180, vx: 235,  vy: -395, r: 58 },
+            2: { ox: 10,   oy: -275, vx: 120,  vy: -465, r: 58 },
+            3: { ox: -95,  oy: -240, vx: -185, vy: -415, r: 56 },
+            4: { ox: -75,  oy: -90,  vx: -210, vy: -340, r: 52 },
+            5: { ox: -135, oy: -245, vx: -165, vy: -440, r: 58 }
+          }
+        },
+        red_dragon: {
+          icon: '🐉',
+          spark: '#ff5a00',
+          accent: '#ffd229',
+          debris: '#c81022',
+          popupBg: '#c81022',
+          sound: 'lava',
+          names: ['', 'CAUDA DE DRAGÃO', 'CHIFRES DO DRAGÃO', 'ESCAMAS DOURADAS', 'ASA DO DRAGÃO', 'CABEÇA DO DRAGÃO'],
+          offsets: {
+            1: { ox: 195,  oy: -145, vx: 235,  vy: -340, r: 60 },
+            2: { ox: -135, oy: -285, vx: -155, vy: -430, r: 52 },
+            3: { ox: 0,    oy: -115, vx: -165, vy: -290, r: 56 },
+            4: { ox: 115,  oy: -230, vx: 205,  vy: -395, r: 68 },
+            5: { ox: -190, oy: -255, vx: -180, vy: -390, r: 62 }
+          }
+        },
+        ice_queen: {
+          icon: '👑',
+          spark: '#7ee8ff',
+          accent: '#ffffff',
+          debris: '#38bdf8',
+          popupBg: '#00a8e8',
+          sound: 'ice',
+          names: ['', 'MANTO DE GELO', 'OMBREIRAS DE CRISTAL', 'COROA DE DIAMANTE', 'CETRO CONGELANTE', 'CRISTAL REAL'],
+          offsets: {
+            1: { ox: 85,   oy: -165, vx: 215,  vy: -355, r: 60 },
+            2: { ox: 55,   oy: -295, vx: 175,  vy: -410, r: 54 },
+            3: { ox: -4,   oy: -420, vx: -120, vy: -475, r: 52 },
+            4: { ox: -124, oy: -255, vx: -225, vy: -405, r: 62 },
+            5: { ox: 0,    oy: -315, vx: -110, vy: -435, r: 58 }
+          }
+        }
+      };
+      return specs[type] || specs.lava_kaiju;
+    }
+
+    _checkKaijuPartBreak(en) {
       const st = this.state;
       const prevParts = typeof en.partsLeft === 'number' ? en.partsLeft : 5;
-      const newParts = Math.max(0, Math.min(5, Math.ceil((en.hp || 0) / 100)));
+      const maxHp = Math.max(1, en.maxHp || 1);
+      const newParts = (en.hp || 0) <= 0
+        ? 0
+        : Math.max(1, Math.min(5, Math.ceil(((en.hp || 0) / maxHp) * 5 - 1e-6)));
       if (newParts >= prevParts) return;
 
-      const partNames = [
-        '',
-        'BRAÇO ESQUERDO DE LAVA',
-        'BRAÇO DIREITO DE LAVA',
-        'COROA VULCÂNICA',
-        'ARMADURA DO PEITO',
-        'NÚCLEO DE LAVA'
-      ];
+      const spec = this._getKaijuPartSpec(en.type);
       let lastBrokenNum = 1;
+      en.partsLeft = prevParts;
       while (en.partsLeft > newParts) {
         const brokenNum = 6 - en.partsLeft; // 1, 2, 3, 4, 5
         en.partsLeft--;
-        en.partBreakAnim = 0.65;
+        en.partBreakAnim = 0.62;
         lastBrokenNum = brokenNum;
-        this._spawnLavaFallingPart(en, brokenNum);
+        this._spawnKaijuFallingPart(en, brokenNum);
       }
 
-      if (typeof this.sound.lavaPartBreak === 'function') this.sound.lavaPartBreak();
-      else this.sound.crateBreak();
-      this._addShake(14, 0.42);
+      if (spec.sound === 'ice') {
+        if (typeof this.sound.iceShatter === 'function') this.sound.iceShatter();
+        if (typeof this.sound.lavaPartBreak === 'function') this.sound.lavaPartBreak();
+      } else {
+        if (typeof this.sound.lavaPartBreak === 'function') this.sound.lavaPartBreak();
+        else this.sound.crateBreak();
+      }
+      this._addShake(en.type === 'lava_kaiju' ? 14 : 11, 0.38);
 
       const cx = en.x + en.w / 2;
-      const cy = en.y + en.h * 0.4;
-      st.score += 400;
+      const partBonus = en.type === 'lava_kaiju' ? 400 : 200;
+      st.score += partBonus;
 
       if (en.partsLeft > 0) {
-        this._spawnPopup(cx, en.y + 68, `💥 PARTE ${lastBrokenNum}/5 CAIU!`, '#ffffff', '#ff3a00', 56);
-        this.showToast(`🌋 ${partNames[lastBrokenNum]} QUEBROU E CAIU! FALTAM ${en.partsLeft}/5 PARTES! (+400)`, 3.2);
-        // Drop rewarding orbs & a strawberry whenever a 100-hit piece breaks off!
-        for (let k = -1; k <= 2; k++) {
-          st.orbs.push({ x: cx + k * 42, y: en.y + en.h - 56 - Math.abs(k) * 14, collected: false });
+        const partLabel = spec.names[lastBrokenNum];
+        const isPlural = /^(TENTÁCULOS|OMBREIRAS|CHIFRES|ESCAMAS|GARRAS|ESPINHOS|ORELHAS)/.test(partLabel);
+        const brokeVerb = isPlural ? 'QUEBRARAM E CAÍRAM!' : 'QUEBROU E CAIU!';
+        const remainTxt = en.partsLeft === 1 ? 'FALTA 1/5 PARTE!' : `FALTAM ${en.partsLeft}/5 PARTES!`;
+        this._spawnPopup(cx, en.y + 66, `💥 PARTE ${lastBrokenNum}/5 CAIU!`, '#ffffff', spec.popupBg, 54);
+        this.showToast(`${spec.icon} ${partLabel} ${brokeVerb} ${remainTxt} (+${partBonus})`, 2.9);
+        const orbDrop = en.type === 'lava_kaiju' ? 4 : 3;
+        for (let k = 0; k < orbDrop; k++) {
+          st.orbs.push({ x: cx + (k - (orbDrop - 1) / 2) * 42, y: en.y + en.h - 56 - Math.abs(k - 1) * 14, collected: false });
         }
-        st.strawberries.push({ x: cx - (en.dir || -1) * 55, y: en.y + en.h - 58, collected: false });
+        if (en.type === 'lava_kaiju' || en.partsLeft === 2) {
+          st.strawberries.push({ x: cx - (en.dir || -1) * 55, y: en.y + en.h - 58, collected: false });
+        }
       }
     }
 
-    _spawnLavaFallingPart(en, partNum) {
+    _spawnKaijuFallingPart(en, partNum) {
       const st = this.state;
       if (!st.fallingParts) st.fallingParts = [];
       const cx = en.x + en.w / 2;
       const bottomY = en.y + en.h;
       const flip = (en.dir || -1) === -1 ? 1 : -1;
+      const spec = this._getKaijuPartSpec(en.type);
+      const cfg = spec.offsets[partNum] || spec.offsets[1];
 
-      // Exact body-part world launch offsets matching renderer.js local coordinates!
-      const partConfigs = {
-        1: { ox: 120 * flip,  oy: -240, vx: 195 * flip,  vy: -380, r: 58 }, // Rear Giant Arm
-        2: { ox: -125 * flip, oy: -250, vx: -225 * flip, vy: -410, r: 62 }, // Front Giant Arm
-        3: { ox: 18 * flip,   oy: -410, vx: 115 * flip,  vy: -475, r: 56 }, // Twin Volcano Spires & Horns
-        4: { ox: -25 * flip,  oy: -235, vx: -170 * flip, vy: -355, r: 66 }, // Obsidian Chest Armor Plate
-        5: { ox: 0,           oy: -345, vx: -95 * flip,  vy: -460, r: 64 }  // Final Volcanic Head / Core
-      };
-      const cfg = partConfigs[partNum] || partConfigs[1];
-      const sx = cx + cfg.ox;
+      const sx = cx + cfg.ox * flip;
       const sy = bottomY + cfg.oy;
+      const vx = cfg.vx * flip + (Math.random() - 0.5) * 60;
 
       st.fallingParts.push({
+        enType: en.type,
         partNum,
         x: sx,
         y: sy,
-        vx: cfg.vx + (Math.random() - 0.5) * 60,
+        vx,
         vy: cfg.vy,
         rot: (Math.random() - 0.5) * 0.4,
-        vrot: (cfg.vx >= 0 ? 1 : -1) * (3.6 + Math.random() * 2.2),
+        vrot: (vx >= 0 ? 1 : -1) * (3.6 + Math.random() * 2.4),
         r: cfg.r,
-        life: 3.4,
-        maxLife: 3.4,
+        spark: spec.spark,
+        accent: spec.accent,
+        debris: spec.debris,
+        life: 3.3,
+        maxLife: 3.3,
         bounces: 0
       });
 
-      // Fiery comic mini-explosion right where the giant magma piece snapped off!
+      // Comic snap-off mini explosion right where the Kaiju's body part broke off!
       if (!st.explosions) st.explosions = [];
       st.explosions.push({
         x: sx,
         y: sy,
-        scale: 0.58,
-        life: 0.72,
-        maxLife: 0.72,
+        scale: 0.52,
+        life: 0.66,
+        maxLife: 0.66,
         puffs: [
-          { ox: 0, oy: 0, r: 84, delay: 0.0, dur: 0.58 },
-          { ox: -54, oy: -36, r: 62, delay: 0.05, dur: 0.54 },
-          { ox: 58, oy: -28, r: 64, delay: 0.09, dur: 0.54 },
-          { ox: 0, oy: 42, r: 58, delay: 0.13, dur: 0.52 }
+          { ox: 0, oy: 0, r: 80, delay: 0.0, dur: 0.54 },
+          { ox: -50, oy: -34, r: 58, delay: 0.05, dur: 0.5 },
+          { ox: 54, oy: -26, r: 60, delay: 0.09, dur: 0.5 },
+          { ox: 0, oy: 40, r: 54, delay: 0.13, dur: 0.48 }
         ]
       });
 
-      for (let i = 0; i < 24; i++) {
+      for (let i = 0; i < 22; i++) {
         const ang = Math.random() * Math.PI * 2;
         const spd = 120 + Math.random() * 340;
+        const col = i % 3 === 0 ? spec.debris : (i % 3 === 1 ? spec.spark : spec.accent);
         this._spawnParticle(
-          sx + (Math.random() - 0.5) * 45,
-          sy + (Math.random() - 0.5) * 45,
+          sx + (Math.random() - 0.5) * 44,
+          sy + (Math.random() - 0.5) * 44,
           Math.cos(ang) * spd,
           Math.sin(ang) * spd - 120,
-          i % 3 === 0 ? '#2b2228' : (i % 3 === 1 ? '#ff4d00' : '#ffd229'),
-          6 + Math.random() * 6,
-          0.55 + Math.random() * 0.45,
+          col,
+          5.5 + Math.random() * 6,
+          0.5 + Math.random() * 0.45,
           i % 2 === 0 ? 'confetti' : 'star'
         );
       }
@@ -3856,13 +4005,18 @@
         }
       }
 
-      // 5. OBLITERATE EVERY ENEMY & COLOSSAL KAIJU IN VIEW (Shatters 2 full 100-HP parts off the 500-HP Lava Kaiju!)
+      // 5. OBLITERATE EVERY ENEMY & COLOSSAL KAIJU IN VIEW (Shatters parts flying off every Kaiju!)
       for (const en of st.enemies) {
         if (en.dead) continue;
         if (en.x + en.w >= leftX && en.x <= rightX) {
           if (en.type === 'lava_kaiju') {
             this._hitEnemy(en, 200, '☄️ -200 BIG EXP!');
           } else if (this._isGiantMonster(en)) {
+            const rem = typeof en.partsLeft === 'number' ? en.partsLeft : 5;
+            for (let pIdx = Math.max(1, 6 - rem); pIdx <= Math.min(5, 7 - rem); pIdx++) {
+              this._spawnKaijuFallingPart(en, pIdx);
+            }
+            en.partsLeft = 0;
             this._triggerEpicMechaExplosion(en);
           } else {
             this._defeatEnemy(en, '☄️ BIG EXPLOSION!');
@@ -4451,8 +4605,8 @@
             if (fp.bounces === 1) {
               this._addShake(7, 0.16);
               if (typeof this.sound.crateBreak === 'function') this.sound.crateBreak();
-              this._spawnBurst(fp.x, gY - 8, 14, '#ff5a00', 'star');
-              this._spawnBurst(fp.x, gY - 8, 8, '#ffd229', 'circle');
+              this._spawnBurst(fp.x, gY - 8, 14, fp.spark || '#ff5a00', 'star');
+              this._spawnBurst(fp.x, gY - 8, 8, fp.accent || '#ffd229', 'circle');
             }
           } else {
             fp.vy = 0;
@@ -4460,20 +4614,20 @@
             fp.vrot *= 0.78;
           }
         }
-        if (Math.random() < 0.36) {
+        if (Math.random() < 0.34) {
           this._spawnParticle(
             fp.x + (Math.random() - 0.5) * fp.r,
             fp.y + (Math.random() - 0.5) * fp.r * 0.6,
             (Math.random() - 0.5) * 45,
             -55 - Math.random() * 65,
-            Math.random() < 0.5 ? '#ff5a00' : '#4a434a',
+            Math.random() < 0.5 ? (fp.spark || '#ff5a00') : (fp.debris || '#4a434a'),
             5.5,
             0.42,
             'circle'
           );
         }
         if (fp.life <= 0) {
-          this._spawnBurst(fp.x, fp.y, 12, '#ff5a00', 'circle');
+          this._spawnBurst(fp.x, fp.y, 12, fp.spark || '#ff5a00', 'circle');
           st.fallingParts.splice(i, 1);
         }
       }
@@ -4616,7 +4770,7 @@
       }
       this.ui.score.textContent = st.score;
 
-      // Boss Bar (Spider-Man Boss OR Colossal Kaijus including 500-HP 5-Part Lava Kaiju!)
+      // Boss Bar (Spider-Man Boss OR ANY 5-Part Colossal Kaiju!)
       const nearTrex = this._getNearbyTrex();
       if (st.boss && st.bossActive) {
         this.ui.bossWrap.classList.remove('hidden');
@@ -4625,14 +4779,16 @@
         }
         const bossPct = Math.max(0, (st.boss.hp / st.boss.maxHp) * 100);
         this.ui.bossFill.style.width = `${bossPct}%`;
-        this.ui.bossFill.classList.remove('lava-fill');
+        this.ui.bossFill.classList.remove('lava-fill', 'ice-fill', 'cyber-fill');
         if (this.ui.bossSegments) this.ui.bossSegments.classList.add('hidden');
       } else if (nearTrex) {
         this.ui.bossWrap.classList.remove('hidden');
-        const isLava = nearTrex.type === 'lava_kaiju';
+        const partsNow = typeof nearTrex.partsLeft === 'number'
+          ? nearTrex.partsLeft
+          : Math.max(1, Math.ceil((nearTrex.hp / Math.max(1, nearTrex.maxHp)) * 5 - 1e-6));
         if (this.ui.bossNameTag) {
           const gLabel = this._getGiantMonsterLabel(nearTrex.type);
-          const partTxt = isLava ? ` • PARTES: ${nearTrex.partsLeft ?? Math.ceil(nearTrex.hp / 100)}/5` : '';
+          const partTxt = ` • PARTES: ${partsNow}/5`;
           if ((nearTrex.webLockTimer || 0) > 0) {
             this.ui.bossNameTag.textContent = `${gLabel} — 🕸️ IMÓVEL (${Math.ceil(nearTrex.webLockTimer)}s)${partTxt} • ${nearTrex.hp}/${nearTrex.maxHp}`;
           } else if ((nearTrex.webStacks || 0) > 0) {
@@ -4643,11 +4799,16 @@
         }
         const trexPct = Math.max(0, (nearTrex.hp / nearTrex.maxHp) * 100);
         this.ui.bossFill.style.width = `${trexPct}%`;
-        this.ui.bossFill.classList.toggle('lava-fill', isLava);
-        if (this.ui.bossSegments) this.ui.bossSegments.classList.toggle('hidden', !isLava);
+        const isLavaTheme = nearTrex.type === 'lava_kaiju' || nearTrex.type === 'red_dragon';
+        const isIceTheme = nearTrex.type === 'ice_wolf' || nearTrex.type === 'ice_queen';
+        const isCyberTheme = nearTrex.type === 'mega_gorilla' || nearTrex.type === 'kraken_mech';
+        this.ui.bossFill.classList.toggle('lava-fill', isLavaTheme);
+        this.ui.bossFill.classList.toggle('ice-fill', isIceTheme);
+        this.ui.bossFill.classList.toggle('cyber-fill', isCyberTheme);
+        if (this.ui.bossSegments) this.ui.bossSegments.classList.remove('hidden');
       } else {
         this.ui.bossWrap.classList.add('hidden');
-        this.ui.bossFill.classList.remove('lava-fill');
+        this.ui.bossFill.classList.remove('lava-fill', 'ice-fill', 'cyber-fill');
         if (this.ui.bossSegments) this.ui.bossSegments.classList.add('hidden');
       }
 

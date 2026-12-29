@@ -461,7 +461,7 @@
       speed: sp.spd,
       hp: sp.hp,
       maxHp: sp.hp,
-      partsLeft: type === 'lava_kaiju' ? 5 : 0,
+      partsLeft: giant ? 5 : 0,
       partBreakAnim: 0,
       dead: false,
       hitFlash: 0,
