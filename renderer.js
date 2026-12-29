@@ -171,6 +171,11 @@
           if (!cr.broken) this._drawCrate(ctx, cr);
         }
 
+        // Destructible Street Vehicles (Cars, Police Cruisers & Cargo Trucks!)
+        for (const v of state.vehicles || []) {
+          if (!v.destroyed) this._drawVehicle(ctx, v, t);
+        }
+
         // Orbs
         for (const orb of state.orbs) {
           if (!orb.collected) this._drawOrb(ctx, orb, t);
@@ -242,12 +247,13 @@
 
       ctx.restore();
 
-      // Super Mode Screen Edge Aura
+      // Super Mode / Quad Blue Kamehameha Screen Edge Aura
       if (state.player && state.player.superTimer > 0) {
-        const pulse = 0.22 + Math.sin(t * 18) * 0.08;
+        const pulse = 0.24 + Math.sin(t * 18) * 0.08;
+        const isLaser = (state.player.mechaLaserTimer || 0) > 0;
         const grad = ctx.createRadialGradient(W / 2, H / 2, W * 0.28, W / 2, H / 2, W * 0.65);
-        grad.addColorStop(0, 'rgba(255, 50, 70, 0)');
-        grad.addColorStop(1, `rgba(255, 210, 41, ${pulse})`);
+        grad.addColorStop(0, isLaser ? 'rgba(0, 180, 255, 0)' : 'rgba(255, 50, 70, 0)');
+        grad.addColorStop(1, isLaser ? `rgba(0, 195, 255, ${pulse})` : `rgba(255, 210, 41, ${pulse})`);
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, W, H);
       }
@@ -1025,6 +1031,379 @@
       ctx.lineWidth = 3;
       ctx.strokeRect(arena.leftWall - 12, 60, 12, 520);
       ctx.strokeRect(arena.rightWall, 60, 12, 520);
+      ctx.restore();
+    }
+
+    _drawMechaKamehamehaLasers(ctx, p, drawW, drawH, t) {
+      // =====================================================
+      // ⚡ QUAD BLUE KAMEHAMEHA LASERS FROM ALL 4 LEGO TENDRILS!
+      // =====================================================
+      const elapsed = 3.4 - (p.mechaLaserTimer || 0);
+      const fadeOut = p.mechaLaserTimer < 0.35 ? Math.max(0, p.mechaLaserTimer / 0.35) : 1;
+      const chargeFrac = Math.min(1, elapsed / 0.24);
+      const firing = elapsed >= 0.22;
+      const beamExtend = firing ? Math.min(1, (elapsed - 0.22) / 0.16) : 0;
+
+      // Exact tips of the 4 iconic red blade tendrils on assets/carnage-mecha.png!
+      const tendrils = [
+        { x: -drawW * 0.11, y: -drawH * 0.93, ang: 0.11 }, // Top-back tall red shoulder tendril
+        { x:  drawW * 0.11, y: -drawH * 0.91, ang: 0.17 }, // Top-front tall red shoulder tendril
+        { x: -drawW * 0.05, y: -drawH * 0.35, ang: 0.03 }, // Waist-back red blade tendril
+        { x:  drawW * 0.24, y: -drawH * 0.38, ang: 0.07 }  // Waist-front red blade tendril
+      ];
+
+      ctx.save();
+      ctx.globalAlpha = fadeOut;
+      ctx.lineCap = 'round';
+
+      for (let i = 0; i < tendrils.length; i++) {
+        const td = tendrils[i];
+        ctx.save();
+        ctx.translate(td.x, td.y);
+        ctx.rotate(td.ang);
+
+        const pulse = 1 + Math.sin(t * 44 + i * 1.7) * 0.14;
+
+        // 1. Massive Blue Kamehameha Beam shooting forward across the entire screen!
+        if (firing && beamExtend > 0) {
+          const len = 1180 * beamExtend;
+          const outerW = 54 * pulse;
+          const midW = 30 * pulse;
+          const coreW = 13 * pulse;
+
+          // Deep electric blue outer plasma aura
+          ctx.strokeStyle = 'rgba(0, 130, 255, 0.42)';
+          ctx.lineWidth = outerW;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(len, 0);
+          ctx.stroke();
+
+          // Bright Kamehameha electric cyan-blue beam body
+          ctx.strokeStyle = '#00d0ff';
+          ctx.lineWidth = midW;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(len, 0);
+          ctx.stroke();
+
+          // Blinding pure white-hot Kamehameha center core
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = coreW;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(len, 0);
+          ctx.stroke();
+
+          // Racing Kamehameha energy shockwave rings flying down the beam!
+          const ringStep = 145;
+          const scroll = (t * 950 + i * 48) % ringStep;
+          ctx.strokeStyle = 'rgba(180, 245, 255, 0.9)';
+          ctx.lineWidth = 4;
+          for (let rx = scroll + 30; rx < len - 20; rx += ringStep) {
+            ctx.beginPath();
+            ctx.ellipse(rx, 0, 9, 25 * pulse, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          // Crackling anime lightning zigzag coiling along the blue beam!
+          ctx.strokeStyle = '#b8f4ff';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(10, 0);
+          for (let lx = 40; lx < len; lx += 55) {
+            const zig = Math.sin(lx * 0.08 - t * 38 + i * 2.1) * 18;
+            ctx.lineTo(lx, zig);
+          }
+          ctx.stroke();
+        }
+
+        // 2. Blazing Kamehameha Energy Sphere right on the Tendril Tip!
+        const orbR = (18 + chargeFrac * 24) * pulse;
+        const og = ctx.createRadialGradient(0, 0, 3, 0, 0, orbR * 1.55);
+        og.addColorStop(0, '#ffffff');
+        og.addColorStop(0.38, '#7ee8ff');
+        og.addColorStop(0.72, 'rgba(0, 155, 255, 0.82)');
+        og.addColorStop(1, 'rgba(0, 120, 255, 0)');
+        ctx.fillStyle = og;
+        ctx.beginPath();
+        ctx.arc(0, 0, orbR * 1.55, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, orbR * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    _drawVehicle(ctx, v, t) {
+      // =====================================================
+      // 🚗🚛 DESTRUCTIBLE STREET VEHICLES (Cars, Police, Trucks!)
+      // Progressive visual damage: Mint -> Cracked/Dented -> Burning Wreck!
+      // =====================================================
+      const frac = v.hp / v.maxHp;
+      const dmgLvl = frac >= 1 ? 0 : (frac > 0.5 ? 1 : 2);
+      const flash = (v.hitFlash || 0) > 0;
+      const wob = (v.wobble || 0) > 0 ? Math.sin(t * 58) * (v.wobble / 0.28) * 0.09 : 0;
+      const cx = v.x + v.w / 2;
+      const bottomY = v.y + v.h;
+
+      ctx.save();
+      ctx.translate(cx, bottomY);
+
+      // Ground contact shadow
+      ctx.fillStyle = 'rgba(8, 8, 16, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, v.w * 0.52, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.rotate(wob);
+      ctx.scale(v.dir < 0 ? -1 : 1, 1);
+
+      const drawWheel = (wx, wy, wr, tilted = false) => {
+        ctx.save();
+        ctx.translate(wx, wy);
+        if (tilted) ctx.rotate(0.26);
+        ctx.fillStyle = '#181a24';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, wr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#adb8cc';
+        ctx.beginPath();
+        ctx.arc(0, 0, wr * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      if (v.type === 'truck') {
+        // BIG CARGO TRUCK (222 x 112)!
+        const hw = v.w / 2;
+        const bodyCol = flash ? '#ffffff' : (dmgLvl === 2 ? '#b83c18' : v.color);
+        const boxCol = flash ? '#ffffff' : (dmgLvl === 2 ? '#b9bec9' : v.accent);
+
+        // Rear Cargo Box (tilts/buckles slightly when wrecked!)
+        ctx.save();
+        if (dmgLvl >= 1) ctx.rotate(dmgLvl === 2 ? -0.045 : -0.018);
+        ctx.fillStyle = boxCol;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 4;
+        roundRect(ctx, -hw + 4, -v.h + 4, 142, 82, 8);
+        ctx.fill();
+        ctx.stroke();
+        // Colorful stripe & cargo stencil
+        ctx.fillStyle = bodyCol;
+        ctx.fillRect(-hw + 8, -v.h + 48, 134, 14);
+        ctx.save();
+        ctx.translate(-hw + 75, -v.h + 38);
+        if (v.dir < 0) ctx.scale(-1, 1);
+        ctx.fillStyle = '#252a3d';
+        ctx.font = '900 17px "Trebuchet MS", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('CARGA', 0, 0);
+        ctx.restore();
+        ctx.restore();
+
+        // Front Cab (Facing RIGHT in local space)
+        ctx.fillStyle = bodyCol;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 4;
+        roundRect(ctx, 32, -88, 76, 66, 10);
+        ctx.fill();
+        ctx.stroke();
+        // Front Hood (pops up when heavily damaged!)
+        ctx.save();
+        if (dmgLvl >= 1) {
+          ctx.translate(76, -46);
+          ctx.rotate(dmgLvl === 2 ? -0.26 : -0.1);
+          ctx.translate(-76, 46);
+        }
+        ctx.fillStyle = bodyCol;
+        roundRect(ctx, 74, -50, 34, 28, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Cab Windshield
+        ctx.fillStyle = dmgLvl === 2 ? '#596b80' : '#9ee5ff';
+        roundRect(ctx, 56, -80, 42, 26, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing Headlight & Chrome Bumper
+        ctx.fillStyle = '#ffe566';
+        roundRect(ctx, 98, -38, 11, 12, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#c8d2e3';
+        roundRect(ctx, -hw + 2, -26, v.w - 4, 10, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Damage cracks & scorch scratches on truck!
+        if (dmgLvl >= 1) {
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(64, -76); ctx.lineTo(78, -64); ctx.lineTo(72, -56);
+          ctx.moveTo(78, -64); ctx.lineTo(92, -68);
+          ctx.moveTo(-60, -72); ctx.lineTo(-34, -52); ctx.lineTo(-42, -38);
+          ctx.stroke();
+        }
+
+        // 3 Big Truck Wheels
+        drawWheel(-hw + 36, -16, 18, dmgLvl === 2);
+        drawWheel(-hw + 82, -16, 18, false);
+        drawWheel(hw - 36, -16, 18, false);
+
+        // Blazing Engine Fire when Wrecked (Stage 2)!
+        if (dmgLvl === 2) {
+          const fl = 20 + Math.sin(t * 34 + v.id) * 8;
+          ctx.fillStyle = '#ff4d00';
+          ctx.beginPath();
+          ctx.arc(88, -56 - fl * 0.25, 16, 0, Math.PI * 2);
+          ctx.arc(98, -62 - fl * 0.4, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffd229';
+          ctx.beginPath();
+          ctx.arc(90, -54 - fl * 0.2, 9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // STREET CAR (Yellow NYC Taxi, Police Cruiser, or Colorful Sedan — ~132 x 60)!
+        const hw = v.w / 2;
+        const bodyCol = flash ? '#ffffff' : (dmgLvl === 2 && v.type !== 'police' ? '#9e7d19' : v.color);
+
+        // Lower Car Body
+        ctx.fillStyle = bodyCol;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3.8;
+        roundRect(ctx, -hw + 2, -38, v.w - 4, 26, 9);
+        ctx.fill();
+        ctx.stroke();
+
+        // Car Roof / Cabin (buckles down slightly when wrecked!)
+        ctx.save();
+        if (dmgLvl === 2) ctx.translate(0, 4);
+        ctx.fillStyle = v.type === 'police' ? '#181d30' : bodyCol;
+        ctx.beginPath();
+        ctx.moveTo(-hw + 22, -36);
+        ctx.lineTo(-hw + 38, -58);
+        ctx.lineTo(hw - 42, -58);
+        ctx.lineTo(hw - 20, -36);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Side & Front Windows
+        ctx.fillStyle = dmgLvl === 2 ? '#596b80' : '#a8e8ff';
+        ctx.beginPath();
+        ctx.moveTo(-hw + 28, -38);
+        ctx.lineTo(-hw + 40, -53);
+        ctx.lineTo(hw - 44, -53);
+        ctx.lineTo(hw - 26, -38);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Center door pillar
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-4, -54); ctx.lineTo(-4, -36);
+        ctx.stroke();
+        ctx.restore();
+
+        // Special Details: NYC Taxi checkers + sign OR Police flashing siren!
+        if (v.type === 'taxi') {
+          for (let k = 0; k < 6; k++) {
+            ctx.fillStyle = k % 2 === 0 ? '#181924' : '#ffffff';
+            ctx.fillRect(-38 + k * 13, -29, 13, 6);
+          }
+          ctx.fillStyle = '#ffd229';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2.4;
+          roundRect(ctx, -16, -67 + (dmgLvl === 2 ? 4 : 0), 32, 10, 3);
+          ctx.fill();
+          ctx.stroke();
+        } else if (v.type === 'police') {
+          ctx.fillStyle = '#181d30';
+          ctx.fillRect(-hw + 6, -36, 30, 22);
+          ctx.fillRect(hw - 36, -36, 30, 22);
+          // Alternating Flashing Red/Blue Siren!
+          const blink = Math.floor(t * 10 + v.id) % 2 === 0;
+          ctx.fillStyle = blink ? '#ff1e38' : '#1d75ff';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2.2;
+          roundRect(ctx, -16, -66 + (dmgLvl === 2 ? 4 : 0), 16, 9, 3);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = blink ? '#1d75ff' : '#ff1e38';
+          roundRect(ctx, 0, -66 + (dmgLvl === 2 ? 4 : 0), 16, 9, 3);
+          ctx.fill(); ctx.stroke();
+        }
+
+        // Popped Hood & Headlight / Taillight
+        ctx.fillStyle = '#ffe566';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        roundRect(ctx, hw - 11, -33, 9, 10, 3);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ff2a44';
+        roundRect(ctx, -hw + 2, -33, 8, 10, 3);
+        ctx.fill(); ctx.stroke();
+
+        // Cracked Glass & Dents on Stage 1+
+        if (dmgLvl >= 1) {
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(6, -50); ctx.lineTo(18, -42); ctx.lineTo(12, -37);
+          ctx.moveTo(-28, -32); ctx.lineTo(-10, -22);
+          ctx.stroke();
+        }
+
+        // Wheels
+        drawWheel(-hw + 30, -13, 14, dmgLvl === 2);
+        drawWheel(hw - 30, -13, 14, false);
+
+        // Blazing Engine Fire out of Hood when Wrecked (Stage 2)!
+        if (dmgLvl === 2) {
+          const fl = 16 + Math.sin(t * 36 + v.id) * 7;
+          ctx.fillStyle = '#ff4d00';
+          ctx.beginPath();
+          ctx.arc(hw - 24, -44 - fl * 0.25, 13, 0, Math.PI * 2);
+          ctx.arc(hw - 14, -50 - fl * 0.4, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffd229';
+          ctx.beginPath();
+          ctx.arc(hw - 22, -42 - fl * 0.2, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+
+      // Mini Vehicle Health Bar (only appears once you start smashing it!)
+      if (v.hp < v.maxHp) {
+        const bw = v.type === 'truck' ? 88 : 62;
+        const bx = -bw / 2;
+        const by = -v.h - 18;
+        ctx.fillStyle = '#12121a';
+        roundRect(ctx, bx - 2, by - 2, bw + 4, 10, 5);
+        ctx.fill();
+        ctx.fillStyle = frac <= 0.4 ? '#ff2a44' : '#ff9900';
+        roundRect(ctx, bx, by, Math.max(4, bw * frac), 6, 3);
+        ctx.fill();
+      }
+
       ctx.restore();
     }
 
@@ -2165,6 +2544,11 @@
           ctx.beginPath();
           ctx.arc(mx, my, mr, 0, Math.PI * 2);
           ctx.fill();
+        }
+
+        // 4) SUPER SPECIAL: 4 BLUE KAMEHAMEHA LASERS FIRING FROM ALL 4 RED TENDRILS!
+        if ((p.mechaLaserTimer || 0) > 0) {
+          this._drawMechaKamehamehaLasers(ctx, p, drawW, drawH, t);
         }
 
         ctx.restore();

@@ -78,6 +78,13 @@
         { x: 3440, y: STREET_Y - 44 },
         { x: 4720, y: STREET_Y - 44 }
       ],
+      vehicles: [
+        { type: 'taxi', x: 640 },
+        { type: 'truck', x: 1520 },
+        { type: 'police', x: 2440 },
+        { type: 'sedan', x: 3180 },
+        { type: 'truck', x: 4320 }
+      ],
       hearts: [
         { x: 1900, y: 220 },
         { x: 3270, y: 360 }
@@ -180,6 +187,13 @@
         { x: 2940, y: STREET_Y - 44 },
         { x: 4440, y: STREET_Y - 44 }
       ],
+      vehicles: [
+        { type: 'police', x: 680 },
+        { type: 'truck', x: 1890 },
+        { type: 'taxi', x: 2740 },
+        { type: 'sedan', x: 3820 },
+        { type: 'truck', x: 4760 }
+      ],
       hearts: [
         { x: 2080, y: 220 },
         { x: 3440, y: 295 },
@@ -280,6 +294,11 @@
         { x: 1160, y: STREET_Y - 44 },
         { x: 2020, y: STREET_Y - 44 }
       ],
+      vehicles: [
+        { type: 'taxi', x: 580 },
+        { type: 'truck', x: 1020 },
+        { type: 'police', x: 1840 }
+      ],
       hearts: [
         { x: 1130, y: 270 },
         { x: 2090, y: STREET_Y - 48 }
@@ -346,6 +365,10 @@
       crates: [
         { x: 435, y: STREET_Y - 44 }
       ],
+      vehicles: [
+        { type: 'taxi', x: 295 },
+        { type: 'truck', x: 650 }
+      ],
       hearts: [],
       strawberries: [
         { x: 395, y: STREET_Y - 54 },
@@ -364,6 +387,34 @@
 
   function isGiantMonster(type) {
     return type === 'trex' || type === 'mega_gorilla' || type === 'kraken_mech';
+  }
+
+  function createVehicleInstance(v, id) {
+    const type = v.type || 'taxi';
+    const specs = {
+      taxi:   { w: 132, h: 60,  hp: 4, color: '#ffd229', accent: '#181924', dir: v.dir || 1 },
+      sedan:  { w: 130, h: 58,  hp: 4, color: v.color || '#21a0ff', accent: '#12284a', dir: v.dir || -1 },
+      police: { w: 136, h: 62,  hp: 5, color: '#f4f7fc', accent: '#161b2e', dir: v.dir || 1 },
+      truck:  { w: 222, h: 112, hp: 8, color: v.color || '#ff5a1f', accent: '#f2f5fa', dir: v.dir || -1 }
+    };
+    const sp = specs[type] || specs.taxi;
+    return {
+      id,
+      type,
+      x: v.x,
+      y: STREET_Y - sp.h,
+      w: sp.w,
+      h: sp.h,
+      hp: sp.hp,
+      maxHp: sp.hp,
+      color: sp.color,
+      accent: sp.accent,
+      dir: sp.dir,
+      destroyed: false,
+      hitFlash: 0,
+      hitCooldown: 0,
+      wobble: 0
+    };
   }
 
   function createEnemyInstance(e, id, difficulty, heat = 0) {
@@ -419,6 +470,7 @@
       movingPlatforms: [],
       awnings: [],
       crates: [],
+      vehicles: [],
       orbs: [],
       hearts: [],
       strawberries: [],
@@ -552,6 +604,26 @@
       });
     }
 
+    // Spawn Destructible Street Vehicles (Cars, Police Cruisers & Big Cargo Trucks!) in every city block!
+    const vPool = ['taxi', 'truck', 'police', 'sedan'];
+    const vType1 = vPool[(chunkIdx + randInt(0, 1)) % vPool.length];
+    const vColors = ['#21a0ff', '#10c96b', '#ff6b1c', '#9b5de5', '#e63946'];
+    out.vehicles.push(createVehicleInstance({
+      type: vType1,
+      x: startX + randInt(150, 310),
+      color: vColors[chunkIdx % vColors.length],
+      dir: chunkIdx % 2 === 0 ? 1 : -1
+    }, out.nextEnemyId++));
+    if (chunkIdx % 2 === 0) {
+      const vType2 = vType1 === 'truck' ? 'police' : 'truck';
+      out.vehicles.push(createVehicleInstance({
+        type: vType2,
+        x: startX + randInt(480, 620),
+        color: vColors[(chunkIdx + 2) % vColors.length],
+        dir: chunkIdx % 2 === 0 ? -1 : 1
+      }, out.nextEnemyId++));
+    }
+
     // Spawn a Rotating Colossal Kaiju Titan every 2 chunks!
     // Cycles: 🦍 Gorila Kaiju -> 🤖 Mecha T-Rex -> 🐙 Polvo Kaiju -> 🤖 Mecha T-Rex -> ...
     if (chunkIdx % 2 === 1) {
@@ -583,6 +655,7 @@
   window.CarnageGame.createInfiniteLevel = createInfiniteLevel;
   window.CarnageGame.generateInfiniteChunk = generateInfiniteChunk;
   window.CarnageGame.createEnemyInstance = createEnemyInstance;
+  window.CarnageGame.createVehicleInstance = createVehicleInstance;
   window.CarnageGame.isGiantMonster = isGiantMonster;
   window.CarnageGame.getBuildingAtX = getBuildingAtX;
 })();

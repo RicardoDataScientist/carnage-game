@@ -341,6 +341,26 @@
       this._playNoise(0.2, 0.14, 720, 0.06);
     }
 
+    carHit() {
+      this.init();
+      // Metallic crunch + glass clink!
+      this._playNoise(0.11, 0.16, 1300);
+      this._playTone({ type: 'square', freqStart: 195, freqEnd: 78, duration: 0.12, volume: 0.13 });
+      this._playTone({ type: 'triangle', freqStart: 1120, freqEnd: 760, duration: 0.07, volume: 0.08, delay: 0.02 });
+    }
+
+    kamehameha() {
+      this.init();
+      // Iconic anime charge-up whine -> MASSIVE quad blue laser beam roar!
+      this._playTone({ type: 'sine', freqStart: 240, freqEnd: 1320, duration: 0.26, volume: 0.16 });
+      this._playTone({ type: 'triangle', freqStart: 360, freqEnd: 1760, duration: 0.26, volume: 0.12, delay: 0.02 });
+      // Beam eruption & sustained energy hum
+      this._playTone({ type: 'sawtooth', freqStart: 110, freqEnd: 68, duration: 1.4, volume: 0.18, delay: 0.24 });
+      this._playTone({ type: 'sine', freqStart: 440, freqEnd: 520, duration: 1.25, volume: 0.14, delay: 0.24 });
+      this._playTone({ type: 'triangle', freqStart: 880, freqEnd: 660, duration: 1.15, volume: 0.11, delay: 0.28 });
+      this._playNoise(1.3, 0.16, 1600, 0.24);
+    }
+
     victory() {
       this.init();
       const melody = [523.25, 659.25, 783.99, 659.25, 1046.5];

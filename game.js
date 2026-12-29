@@ -119,6 +119,7 @@
         grapples: [],
         checkpoints: [],
         crates: [],
+        vehicles: [],
         orbs: [],
         hearts: [],
         stars: [],
@@ -843,6 +844,8 @@
           mechaFlameSoundTimer: 0,
           mechaMissileCooldown: 0,
           mechaMissileFlash: 0,
+          mechaLaserTimer: 0,
+          mechaLaserTickCd: 0,
           scaleX: 1,
           scaleY: 1,
           lastSafeX: template.spawn.x,
@@ -862,6 +865,7 @@
         grapples: (template.grapples || []).map((g) => ({ ...g })),
         checkpoints: template.checkpoints.map((cp) => ({ ...cp, active: false })),
         crates: template.crates.map((cr) => ({ x: cr.x, y: cr.y, w: 44, h: 44, broken: false })),
+        vehicles: (template.vehicles || []).map((v, i) => CG.createVehicleInstance(v, 5000 + i)),
         orbs: template.orbs.map((o) => ({ x: o.x, y: o.y, collected: false })),
         hearts: template.hearts.map((h) => ({ x: h.x, y: h.y, collected: false })),
         strawberries: (template.strawberries || []).map((sb) => ({ x: sb.x, y: sb.y, collected: false })),
@@ -1145,6 +1149,7 @@
         st.movingPlatforms.push(...chunk.movingPlatforms);
         st.awnings.push(...chunk.awnings);
         st.crates.push(...chunk.crates);
+        st.vehicles.push(...(chunk.vehicles || []));
         st.orbs.push(...chunk.orbs);
         st.hearts.push(...chunk.hearts);
         st.strawberries.push(...(chunk.strawberries || []));
@@ -1165,6 +1170,7 @@
         st.movingPlatforms = st.movingPlatforms.filter((mp) => mp.baseX + mp.w + Math.abs(mp.moveX) > cutoff);
         st.awnings = st.awnings.filter((aw) => aw.x + aw.w > cutoff);
         st.crates = st.crates.filter((cr) => !cr.broken && cr.x + cr.w > cutoff);
+        st.vehicles = (st.vehicles || []).filter((v) => !v.destroyed && v.x + v.w > cutoff);
         st.orbs = st.orbs.filter((o) => !o.collected && o.x > cutoff);
         st.hearts = st.hearts.filter((h) => !h.collected && h.x > cutoff);
         st.strawberries = (st.strawberries || []).filter((sb) => !sb.collected && sb.x > cutoff);
@@ -1200,6 +1206,8 @@
       if (p.mechaFlameSoundTimer > 0) p.mechaFlameSoundTimer = Math.max(0, p.mechaFlameSoundTimer - dt);
       if (p.mechaMissileCooldown > 0) p.mechaMissileCooldown = Math.max(0, p.mechaMissileCooldown - dt);
       if (p.mechaMissileFlash > 0) p.mechaMissileFlash = Math.max(0, p.mechaMissileFlash - dt);
+      if (p.mechaLaserTimer > 0) p.mechaLaserTimer = Math.max(0, p.mechaLaserTimer - dt);
+      if (p.mechaLaserTickCd > 0) p.mechaLaserTickCd = Math.max(0, p.mechaLaserTickCd - dt);
       if (p.grappleCooldown > 0) p.grappleCooldown = Math.max(0, p.grappleCooldown - dt);
       if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
       if (p.rescueTimer > 0) p.rescueTimer = Math.max(0, p.rescueTimer - dt);
@@ -1221,15 +1229,16 @@
       p.giantScale += (targetGiantScale - p.giantScale) * Math.min(1, dt * 6.5);
       if (p.superTimer > 0) {
         p.superTimer = Math.max(0, p.superTimer - dt);
-        p.superEnergy = (p.superTimer / 4.8) * 100;
+        const superMaxDur = p.mechaLaserTimer > 0 ? 3.4 : 4.8;
+        p.superEnergy = (p.superTimer / superMaxDur) * 100;
         if (Math.random() < 0.45) {
           this._spawnParticle(
-            p.x + p.w / 2 + (Math.random() - 0.5) * 34,
-            p.y + Math.random() * p.h,
-            (Math.random() - 0.5) * 80,
+            p.x + p.w / 2 + (Math.random() - 0.5) * (p.inCarnageMecha ? 160 : 34),
+            p.y + Math.random() * p.h - (p.inCarnageMecha ? 180 : 0),
+            (Math.random() - 0.5) * 90,
             -60 - Math.random() * 80,
-            Math.random() < 0.5 ? '#ffd229' : '#ff2a44',
-            5,
+            p.mechaLaserTimer > 0 ? (Math.random() < 0.5 ? '#21d4fd' : '#ffffff') : (Math.random() < 0.5 ? '#ffd229' : '#ff2a44'),
+            5.5,
             0.35,
             'star'
           );
@@ -1240,15 +1249,34 @@
       p.scaleX += (1 - p.scaleX) * Math.min(1, dt * 14);
       p.scaleY += (1 - p.scaleY) * Math.min(1, dt * 14);
 
-      // Super Power Activation (buffered so fast NumpadEnter/Enter/C taps NEVER miss!)
+      // Super Power Activation: 4-Blue-Laser KAMEHAMEHA in Carnage Mecha, else Super Furacão!
       if ((this._justPressed('superPower') || this.superBuffer > 0) && p.superEnergy >= 100 && p.superTimer <= 0) {
         this.superBuffer = 0;
-        p.superTimer = 4.8;
-        p.invulnTimer = 5.0;
-        this.sound.superActivate();
-        this._addShake(8, 0.25);
-        this._spawnPopup(p.x + p.w / 2, p.y - 24, 'FURACÃO!', '#ffd229', '#e6192e', 44);
-        this._spawnBurst(p.x + p.w / 2, p.y + p.h / 2, 20, '#ffd229', 'star');
+        if (p.inCarnageMecha) {
+          p.mechaLaserTimer = 3.4;
+          p.mechaLaserTickCd = 0;
+          p.superTimer = 3.4;
+          p.invulnTimer = 3.8;
+          if (typeof this.sound.kamehameha === 'function') this.sound.kamehameha();
+          else this.sound.superActivate();
+          this._addShake(14, 0.55);
+          this._spawnPopup(p.x + p.w / 2 + p.facing * 95, p.y - 340, '⚡ KAMEHAMEHAAA!!', '#7ee8ff', '#0055ff', 62);
+          this._spawnBurst(p.x + p.w / 2, p.y - 220, 30, '#21d4fd', 'star');
+          this._spawnBurst(p.x + p.w / 2, p.y - 220, 18, '#ffffff', 'circle');
+          this.showToast('⚡ KAMEHAMEHA! 4 LASERS AZUIS DOS TENTÁCULOS DO CARNAGE MECHA!', 3.2);
+        } else {
+          p.superTimer = 4.8;
+          p.invulnTimer = 5.0;
+          this.sound.superActivate();
+          this._addShake(8, 0.25);
+          this._spawnPopup(p.x + p.w / 2, p.y - 24, 'FURACÃO!', '#ffd229', '#e6192e', 44);
+          this._spawnBurst(p.x + p.w / 2, p.y + p.h / 2, 20, '#ffd229', 'star');
+        }
+      }
+
+      // Active 4-Blue-Laser Kamehameha Beam Damage Corridor!
+      if (p.inCarnageMecha && p.mechaLaserTimer > 0 && p.mechaLaserTimer < 3.16) {
+        this._updateMechaKamehameha(dt);
       }
 
       // Screen-Wide Symbiote Tendril Storm (or Explosive Missile in Carnage Mecha / Mega 7-Fireball in Mecha T-Rex!)
@@ -1883,6 +1911,55 @@
               st.orbs.push({ x: cr.x + cr.w / 2 + k * 28, y: cr.y + 10 - Math.abs(k) * 10, collected: false });
             }
           }
+        }
+      }
+
+      // Destructible Street Vehicles (Cars, Police Cruisers & Cargo Trucks — beat them up until they EXPLODE!)
+      for (const v of st.vehicles || []) {
+        if (v.destroyed) continue;
+        if (v.hitFlash > 0) v.hitFlash = Math.max(0, v.hitFlash - dt);
+        if (v.hitCooldown > 0) v.hitCooldown = Math.max(0, v.hitCooldown - dt);
+        if (v.wobble > 0) v.wobble = Math.max(0, v.wobble - dt);
+
+        // Damaged vehicles emit smoke & engine fire sparks!
+        const hpFrac = v.hp / v.maxHp;
+        if (hpFrac < 1 && Math.random() < (hpFrac <= 0.5 ? 0.35 : 0.14)) {
+          const hoodX = v.dir >= 0 ? v.x + v.w * 0.78 : v.x + v.w * 0.22;
+          const hoodY = v.y + (v.type === 'truck' ? 42 : 18);
+          const isBurning = hpFrac <= 0.5 && Math.random() < 0.55;
+          this._spawnParticle(
+            hoodX + (Math.random() - 0.5) * 16,
+            hoodY,
+            (Math.random() - 0.5) * 35,
+            -55 - Math.random() * 55,
+            isBurning ? (Math.random() < 0.5 ? '#ff5500' : '#ffd229') : '#454859',
+            isBurning ? 5.5 : 7,
+            0.48,
+            'circle'
+          );
+        }
+
+        const hitKey = `v_${v.id}`;
+        const hitByWhip = atkBox && !p.attackHitSet.has(hitKey) && this._overlaps(atkBox.x, atkBox.y, atkBox.w, atkBox.h, v.x, v.y, v.w, v.h);
+        const hitByTendrils = tendrilRadius > 0 && !p.tendrilHitSet.has(hitKey) && Math.hypot((v.x + v.w / 2) - pcx, (v.y + v.h / 2) - pcy) <= tendrilRadius;
+        const hitBySuper = isSuper && v.hitCooldown <= 0 && this._overlaps(p.x - 12, p.y - 12, p.w + 24, p.h + 24, v.x, v.y, v.w, v.h);
+        const hitByGiant = isColossal && v.hitCooldown <= 0 && this._overlaps(p.x - giantPadX, p.y - giantPadTop, p.w + giantPadX * 2, p.h + giantPadTop, v.x, v.y, v.w, v.h);
+        const hitByStomp = p.vy > 100 && v.hitCooldown <= 0 && this._overlaps(p.x, p.y + p.h - 14, p.w, 18, v.x, v.y, v.w, 22);
+
+        if (hitByWhip) {
+          p.attackHitSet.add(hitKey);
+          this._hitVehicle(v, p.giantTimer > 0 ? 2 : 1, 'AMASSOU!');
+        } else if (hitByTendrils) {
+          p.tendrilHitSet.add(hitKey);
+          this._hitVehicle(v, 2, 'CRASH!');
+        } else if (hitBySuper) {
+          this._hitVehicle(v, 2, 'SUPER CRASH!');
+        } else if (hitByGiant) {
+          this._hitVehicle(v, 2, 'MECHA CRASH!');
+        } else if (hitByStomp) {
+          p.vy = -520;
+          p.jumpsLeft = 1;
+          this._hitVehicle(v, 1, 'AMASSOU!');
         }
       }
 
@@ -2657,6 +2734,7 @@
       p.attackTimer = 0;
       p.tendrilTimer = 0;
       p.webShotTimer = 0;
+      p.mechaLaserTimer = 0;
       p.scaleX = 1.24;
       p.scaleY = 0.84;
 
@@ -2859,13 +2937,18 @@
       this._spawnBurst(x, y, 22, '#ff5a00', 'star');
       this._spawnBurst(x, y, 16, '#ffd229', 'confetti');
 
-      // Splash Damage Radius (165px) blasts ALL bandits, crates, Mecha T-Rex & Boss in range!
+      // Splash Damage Radius (165px) blasts ALL bandits, crates, vehicles, Mecha T-Rex & Boss in range!
       const blastR = 165;
       for (const cr of st.crates) {
         if (!cr.broken && Math.hypot((cr.x + cr.w / 2) - x, (cr.y + cr.h / 2) - y) <= blastR) {
           cr.broken = true;
           st.score += 40;
           st.orbs.push({ x: cr.x + cr.w / 2, y: cr.y + 8, collected: false });
+        }
+      }
+      for (const v of st.vehicles || []) {
+        if (!v.destroyed && Math.hypot((v.x + v.w / 2) - x, (v.y + v.h / 2) - y) <= blastR + 40) {
+          this._hitVehicle(v, 4, 'BOOM!');
         }
       }
       for (const en of st.enemies) {
@@ -2884,6 +2967,176 @@
         const cy = Math.max(b.y, Math.min(y, b.y + b.h));
         if (Math.hypot(cx - x, cy - y) <= blastR) {
           this._damageBoss(2, '🚀 BOOM!');
+        }
+      }
+    }
+
+    _hitVehicle(v, damage = 1, customWord) {
+      if (!v || v.destroyed) return;
+      const st = this.state;
+      const p = st.player;
+      v.hp = Math.max(0, v.hp - damage);
+      v.hitFlash = 0.18;
+      v.hitCooldown = 0.22;
+      v.wobble = 0.28;
+      if (v.hp <= 0) {
+        this._explodeVehicle(v);
+        return;
+      }
+      st.score += 25;
+      if (p.superTimer <= 0) p.superEnergy = Math.min(100, p.superEnergy + 4);
+      if (typeof this.sound.carHit === 'function') this.sound.carHit();
+      else this.sound.crateBreak();
+      this._addShake(4, 0.12);
+      const words = ['CRASH!', 'AMASSOU!', 'SMASH!', 'BANG!'];
+      const word = customWord || words[Math.floor(Math.random() * words.length)];
+      this._spawnPopup(v.x + v.w / 2, v.y - 16, word, '#ffffff', '#ff7b1c', 32);
+      this._spawnBurst(v.x + v.w / 2, v.y + v.h * 0.4, 9, v.color || '#ffd229', 'confetti');
+      this._spawnBurst(v.x + v.w / 2, v.y + v.h * 0.4, 5, '#c8f0ff', 'star');
+    }
+
+    _explodeVehicle(v) {
+      if (!v || v.destroyed) return;
+      const st = this.state;
+      const p = st.player;
+      const isTruck = v.type === 'truck';
+      v.destroyed = true;
+      st.score += isTruck ? 350 : 200;
+      if (p.superTimer <= 0) p.superEnergy = Math.min(100, p.superEnergy + (isTruck ? 28 : 18));
+
+      const cx = v.x + v.w / 2;
+      const cy = v.y + v.h * 0.5;
+      if (!st.explosions) st.explosions = [];
+      st.explosions.push({
+        x: cx,
+        y: cy,
+        scale: isTruck ? 0.65 : 0.48,
+        life: 0.85,
+        maxLife: 0.85,
+        puffs: [
+          { ox: 0, oy: 0, r: 96, delay: 0.0, dur: 0.64 },
+          { ox: -78, oy: -44, r: 72, delay: 0.05, dur: 0.58 },
+          { ox: 82, oy: -40, r: 74, delay: 0.09, dur: 0.60 },
+          { ox: -54, oy: 38, r: 64, delay: 0.13, dur: 0.54 },
+          { ox: 60, oy: 36, r: 66, delay: 0.16, dur: 0.56 },
+          { ox: 0, oy: -68, r: 78, delay: 0.2, dur: 0.60 }
+        ]
+      });
+
+      if (typeof this.sound.missileExplode === 'function') this.sound.missileExplode();
+      else this.sound.crateBreak();
+      this._addShake(isTruck ? 13 : 10, 0.34);
+
+      // Flying car scrap, rubber tires, flames & sparks!
+      const scrapCols = [v.color || '#ffd229', '#181924', '#ff5500', '#ffd229', '#9aa8bd'];
+      for (let i = 0; i < (isTruck ? 42 : 30); i++) {
+        const ang = -Math.PI * Math.random();
+        const spd = 160 + Math.random() * 380;
+        this._spawnParticle(
+          cx + (Math.random() - 0.5) * v.w * 0.7,
+          cy,
+          Math.cos(ang) * spd,
+          Math.sin(ang) * spd - 140,
+          scrapCols[i % scrapCols.length],
+          i % 4 === 0 ? 8 : 5.5,
+          0.55 + Math.random() * 0.5,
+          i % 3 === 0 ? 'circle' : 'confetti'
+        );
+      }
+
+      this._spawnPopup(cx, v.y - 26, isTruck ? 'CAMINHÃO BOOM! 💥' : 'KA-BOOM! 💥', '#ffffff', '#ff3a00', isTruck ? 52 : 44);
+
+      // Drop loot (orbs + bonus strawberry from cargo trucks!)
+      const orbCount = isTruck ? 5 : 3;
+      for (let k = 0; k < orbCount; k++) {
+        st.orbs.push({ x: cx + (k - (orbCount - 1) / 2) * 34, y: v.y + v.h - 36, collected: false });
+      }
+      if (isTruck) {
+        st.strawberries.push({ x: cx, y: v.y + v.h - 56, collected: false });
+      }
+
+      // Chain-reaction splash blast onto nearby enemies & adjacent parked vehicles!
+      const blastR = isTruck ? 175 : 135;
+      for (const en of st.enemies) {
+        if (en.dead) continue;
+        const ex = Math.max(en.x, Math.min(cx, en.x + en.w));
+        const ey = Math.max(en.y, Math.min(cy, en.y + en.h));
+        if (Math.hypot(ex - cx, ey - cy) <= blastR) {
+          this._hitEnemy(en, this._isGiantMonster(en) ? 6 : 3, '💥 EXPLOSÃO!');
+        }
+      }
+      for (const other of st.vehicles || []) {
+        if (!other.destroyed && other.id !== v.id && Math.hypot((other.x + other.w / 2) - cx, (other.y + other.h / 2) - cy) <= blastR) {
+          this._hitVehicle(other, 2, 'CADEIA!');
+        }
+      }
+    }
+
+    _updateMechaKamehameha(dt) {
+      const st = this.state;
+      const p = st.player;
+      const pcx = p.x + p.w / 2;
+      const bottomY = p.y + p.h;
+      const beamLen = 1180;
+      const bx = p.facing === 1 ? pcx - 20 : pcx - beamLen + 20;
+      const by = bottomY - 455;
+      const bw = beamLen;
+      const bh = 475;
+
+      // Continuous subtle Kamehameha rumble + blue crackling sparks!
+      this._addShake(4.2, 0.08);
+      if (Math.random() < 0.75) {
+        this._spawnParticle(
+          pcx + p.facing * (120 + Math.random() * 760),
+          bottomY - 60 - Math.random() * 340,
+          p.facing * (280 + Math.random() * 240),
+          (Math.random() - 0.5) * 140,
+          Math.random() < 0.5 ? '#21d4fd' : '#ffffff',
+          4.5 + Math.random() * 4,
+          0.25,
+          'star'
+        );
+      }
+
+      // Vaporize hostile projectiles caught in the 4 blue Kamehameha lasers!
+      for (let i = st.projectiles.length - 1; i >= 0; i--) {
+        const pr = st.projectiles[i];
+        if (!pr.friendly && this._overlaps(bx, by, bw, bh, pr.x - pr.r, pr.y - pr.r, pr.r * 2, pr.r * 2)) {
+          this._spawnBurst(pr.x, pr.y, 6, '#21d4fd', 'star');
+          st.projectiles.splice(i, 1);
+        }
+      }
+
+      // Break crates instantly in the laser beam path!
+      for (const cr of st.crates) {
+        if (!cr.broken && this._overlaps(bx, by, bw, bh, cr.x, cr.y, cr.w, cr.h)) {
+          cr.broken = true;
+          st.score += 40;
+          this._spawnBurst(cr.x + cr.w / 2, cr.y + cr.h / 2, 10, '#21d4fd', 'star');
+          st.orbs.push({ x: cr.x + cr.w / 2, y: cr.y + 8, collected: false });
+        }
+      }
+
+      // Rapid Kamehameha multi-hit damage ticks (every 0.11s)!
+      if (p.mechaLaserTickCd <= 0) {
+        p.mechaLaserTickCd = 0.11;
+        for (const en of st.enemies) {
+          if (!en.dead && this._overlaps(bx, by, bw, bh, en.x, en.y, en.w, en.h)) {
+            const isG = this._isGiantMonster(en);
+            this._hitEnemy(en, isG ? 3 : 3, isG ? '⚡ LASER!' : '⚡ KAMEHAMEHA!');
+            this._spawnBurst(en.x + en.w / 2, en.y + en.h * 0.45, 7, '#21d4fd', 'star');
+          }
+        }
+        for (const v of st.vehicles || []) {
+          if (!v.destroyed && this._overlaps(bx, by, bw, bh, v.x, v.y, v.w, v.h)) {
+            this._hitVehicle(v, 2, '⚡ LASER!');
+          }
+        }
+        if (st.boss && st.bossActive && st.boss.state !== 'defeated') {
+          const b = st.boss;
+          if (this._overlaps(bx, by, bw, bh, b.x, b.y, b.w, b.h)) {
+            this._damageBoss(2, '⚡ KAMEHAMEHA!');
+          }
         }
       }
     }
@@ -2959,6 +3212,14 @@
               }
             }
             if (!hitSomething) {
+              for (const v of st.vehicles || []) {
+                if (!v.destroyed && this._overlaps(pr.x - pr.r, pr.y - pr.r, pr.r * 2, pr.r * 2, v.x, v.y, v.w, v.h)) {
+                  hitSomething = true;
+                  break;
+                }
+              }
+            }
+            if (!hitSomething) {
               for (const en of st.enemies) {
                 if (!en.dead && this._overlaps(pr.x - pr.r, pr.y - pr.r, pr.r * 2, pr.r * 2, en.x, en.y, en.w, en.h)) {
                   hitSomething = true;
@@ -2991,8 +3252,23 @@
                 st.orbs.push({ x: cr.x + cr.w / 2, y: cr.y + 8, collected: false });
               }
             }
+            for (const v of st.vehicles || []) {
+              if (!v.destroyed && this._overlaps(pr.x - pr.r, pr.y - pr.r, pr.r * 2, pr.r * 2, v.x, v.y, v.w, v.h)) {
+                if (pr.kind === 'flame') {
+                  if (v.hitCooldown <= 0) this._hitVehicle(v, 1, '🔥 FOGO!');
+                } else if (pr.kind === 'bullet') {
+                  this._hitVehicle(v, 1, 'CRASH!');
+                  consumed = true;
+                  break;
+                } else {
+                  this._hitVehicle(v, pr.fromMecha ? 2 : 1, 'BOOM!');
+                  consumed = true;
+                  break;
+                }
+              }
+            }
           }
-          for (const en of st.enemies) {
+          if (!consumed) for (const en of st.enemies) {
             if (!en.dead && this._overlaps(pr.x - pr.r, pr.y - pr.r, pr.r * 2, pr.r * 2, en.x, en.y, en.w, en.h)) {
               if (pr.kind === 'handweb') {
                 this._webTrapEnemy(en, pr.x, pr.y);
@@ -3462,6 +3738,9 @@
       const superReady = pct >= 100 && p.superTimer <= 0;
       this.ui.superFill.classList.toggle('ready', superReady || p.superTimer > 0);
       this.ui.superHint.classList.toggle('hidden', !superReady);
+      if (superReady) {
+        this.ui.superHint.textContent = p.inCarnageMecha ? '⚡ KAMEHAMEHA! [Num Enter]' : 'PRONTO! [Num Enter]';
+      }
 
       // Giant Strawberry 10s Countdown HUD, Carnage Mecha Toggle Button & Piloting Mecha T-Rex HUD!
       const uiMode = p.inCarnageMecha ? 'mecha' : (p.inMechaTrex ? 'trex' : 'carnage');
@@ -3595,7 +3874,7 @@
       }
       if (this.ui.dockLblNum) {
         this.ui.dockLblNum.textContent = p.inCarnageMecha
-          ? 'Numérico: 🔫 • 🔥 • 🌪️'
+          ? 'Numérico: 🔫 • 🔥 • ⚡'
           : (p.inMechaTrex ? 'Numérico: 🔥 • 🔥 • 🌪️' : 'Numérico: 💥 • 🕸️ • 🌪️');
       }
     }
