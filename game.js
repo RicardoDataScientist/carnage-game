@@ -643,7 +643,8 @@
           const dist = Math.abs(dx);
           if (dist > 780) continue;
           // Slightly deprioritize already-bound enemies so Carnage can web fresh ones first
-          const alreadyBound = en.type === 'trex' ? (en.webLockTimer || 0) > 0 : (en.webTimer || 0) > 0;
+          const isG = this._isGiantMonster(en);
+          const alreadyBound = isG ? (en.webLockTimer || 0) > 0 : (en.webTimer || 0) > 0;
           const score = dist + (alreadyBound ? 500 : 0);
           if (score < bestScore) {
             bestScore = score;
@@ -652,15 +653,15 @@
         }
         if (bestEnemy) {
           targetX = bestEnemy.x + bestEnemy.w / 2;
-          if (bestEnemy.type === 'trex') {
-            // Aim progressively up the colossal T-Rex from FEET -> LEGS -> BELLY -> NECK -> HEAD!
+          if (this._isGiantMonster(bestEnemy)) {
+            // Aim progressively up any colossal monster from FEET -> LEGS -> BELLY -> NECK -> HEAD!
             const stacks = bestEnemy.webStacks || 0;
             const zoneYs = [
-              bestEnemy.y + bestEnemy.h - 38,   // 1: Feet
-              bestEnemy.y + bestEnemy.h - 128,  // 2: Legs / Knees
-              bestEnemy.y + bestEnemy.h - 228,  // 3: Belly / Torso
-              bestEnemy.y + bestEnemy.h - 318,  // 4: Neck / Shoulders
-              bestEnemy.y + 82                  // 5: Head / Jaws!
+              bestEnemy.y + bestEnemy.h - 38,
+              bestEnemy.y + bestEnemy.h - 128,
+              bestEnemy.y + bestEnemy.h - 228,
+              bestEnemy.y + bestEnemy.h - 318,
+              bestEnemy.y + 82
             ];
             targetY = zoneYs[Math.min(4, stacks)];
           } else {
@@ -865,35 +866,7 @@
         hearts: template.hearts.map((h) => ({ x: h.x, y: h.y, collected: false })),
         strawberries: (template.strawberries || []).map((sb) => ({ x: sb.x, y: sb.y, collected: false })),
         stars: template.stars.map((s) => ({ x: s.x, y: s.y, collected: false })),
-        enemies: template.enemies.map((e, i) => {
-          const isTrex = e.type === 'trex';
-          const h = isTrex ? 420 : (e.type === 'drone' ? 86 : (e.type === 'turret' ? 98 : 96));
-          const w = isTrex ? 350 : (e.type === 'drone' ? 64 : (e.type === 'turret' ? 64 : 60));
-          const adjY = e.type === 'drone' ? e.y - 26 : e.y - (h - 42);
-          const maxHp = isTrex ? 100 : 1;
-          return {
-            id: i,
-            type: e.type,
-            x: e.x,
-            y: adjY,
-            w,
-            h,
-            dir: e.dir || 1,
-            minX: e.minX ?? e.x - 180,
-            maxX: e.maxX ?? e.x + 280,
-            baseY: adjY,
-            speed: isTrex ? (this.difficulty === 'easy' ? 42 : 56) : (e.type === 'drone' ? (this.difficulty === 'easy' ? 95 : 128) : (this.difficulty === 'easy' ? 88 : 118)),
-            hp: maxHp,
-            maxHp,
-            dead: false,
-            hitFlash: 0,
-            hitCooldown: 0,
-            charge: 0,
-            fireBurstLeft: 0,
-            fireBurstTimer: 0,
-            shootTimer: isTrex ? (this.difficulty === 'easy' ? 2.6 : 2.0) : (1.4 + (i % 3) * 0.5)
-          };
-        }),
+        enemies: template.enemies.map((e, i) => CG.createEnemyInstance(e, i, this.difficulty, 0)),
         projectiles: [],
         particles: [],
         explosions: [],
@@ -1950,15 +1923,16 @@
         if ((en.webHitAnim || 0) > 0) en.webHitAnim = Math.max(0, en.webHitAnim - dt);
 
         // Update Web-Trapped timers!
+        const isGiant = this._isGiantMonster(en);
         let enemyWebFrozen = false;
-        if (en.type === 'trex') {
+        if (isGiant) {
           if ((en.webLockTimer || 0) > 0) {
             en.webLockTimer = Math.max(0, en.webLockTimer - dt);
             en.fireBurstLeft = 0;
             en.charge = 0;
             enemyWebFrozen = true;
             if (en.webLockTimer === 0) {
-              // 5s immobilization finished -> Mecha T-Rex rips free with a roar!
+              // 5s immobilization finished -> Giant Kaiju rips free with a roar!
               en.webStacks = 0;
               en.shootTimer = 2.1;
               if (typeof this.sound.dinoRoar === 'function') this.sound.dinoRoar();
@@ -1995,6 +1969,189 @@
           }
           if (en.type === 'drone') {
             en.y = en.baseY + Math.sin(st.time * 3.5 + en.id) * 16;
+          }
+        } else if (!enemyWebFrozen && en.type === 'spider_bot') {
+          // 🕷️ ARANHA-ROBÔ SALTADORA: fast scuttle + springy spider leaps!
+          en.x += en.dir * en.speed * dt;
+          if (en.x <= en.minX) { en.x = en.minX; en.dir = 1; }
+          else if (en.x + en.w >= en.maxX) { en.x = en.maxX - en.w; en.dir = -1; }
+          en.hopTimer = (en.hopTimer ?? 1.4) - dt;
+          if (en.y >= en.baseY && en.hopTimer <= 0) {
+            en.vy = -450;
+            en.hopTimer = this.difficulty === 'easy' ? 2.1 : 1.5;
+            if (Math.abs(p.x - en.x) < 520) en.dir = p.x < en.x ? -1 : 1;
+          }
+          if (en.y < en.baseY || (en.vy || 0) < 0) {
+            en.vy = (en.vy || 0) + 1380 * dt;
+            en.y += en.vy * dt;
+            if (en.y >= en.baseY) { en.y = en.baseY; en.vy = 0; }
+          }
+        } else if (!enemyWebFrozen && en.type === 'slime_beast') {
+          // 🧪 MONSTRO GOSMA TÓXICO: bouncy toxic prowl + spits glowing acid blobs!
+          en.x += en.dir * en.speed * dt;
+          if (en.x <= en.minX) { en.x = en.minX; en.dir = 1; }
+          else if (en.x + en.w >= en.maxX) { en.x = en.maxX - en.w; en.dir = -1; }
+          const distP = Math.abs(p.x - en.x);
+          if (distP < 560) {
+            en.shootTimer -= dt;
+            en.charge = Math.max(0, 1 - en.shootTimer / 0.7);
+            if (en.shootTimer <= 0) {
+              en.shootTimer = this.difficulty === 'easy' ? 2.8 : 2.1;
+              en.charge = 0;
+              const aimDir = p.x < en.x ? -1 : 1;
+              en.dir = aimDir;
+              st.projectiles.push({
+                kind: 'acid',
+                x: en.x + en.w / 2 + aimDir * 24,
+                y: en.y + 32,
+                vx: aimDir * (this.difficulty === 'easy' ? 235 : 300),
+                vy: -220,
+                r: 12,
+                gravity: 460,
+                friendly: false,
+                life: 3.0
+              });
+            }
+          } else {
+            en.charge = 0;
+          }
+        } else if (!enemyWebFrozen && en.type === 'gargoyle') {
+          // 🦇 GÁRGULA ALADA MUTANTE: dramatic sky swoops + purple sonic energy orbs!
+          en.x += en.dir * en.speed * dt;
+          if (en.x <= en.minX) { en.x = en.minX; en.dir = 1; }
+          else if (en.x + en.w >= en.maxX) { en.x = en.maxX - en.w; en.dir = -1; }
+          en.y = en.baseY + Math.sin(st.time * 2.8 + en.id) * 38;
+          const distP = Math.abs(p.x - en.x);
+          if (distP < 640) {
+            en.shootTimer -= dt;
+            en.charge = Math.max(0, 1 - en.shootTimer / 0.75);
+            if (en.shootTimer <= 0) {
+              en.shootTimer = this.difficulty === 'easy' ? 2.7 : 2.0;
+              en.charge = 0;
+              const dx = (p.x + p.w / 2) - (en.x + en.w / 2);
+              const dy = (p.y + p.h / 2) - (en.y + en.h / 2);
+              const ang = Math.atan2(dy, dx);
+              const spd = this.difficulty === 'easy' ? 260 : 330;
+              st.projectiles.push({
+                kind: 'sonic',
+                x: en.x + en.w / 2,
+                y: en.y + en.h * 0.55,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                r: 12,
+                gravity: 0,
+                friendly: false,
+                life: 3.2
+              });
+            }
+          } else {
+            en.charge = 0;
+          }
+        } else if (!enemyWebFrozen && en.type === 'mega_gorilla') {
+          // 🦍 GORILA KAIJU CIBORGUE (55 HP — Giant Leaps & Ground-Pound Shockwave Boulders!)
+          const gCenter = en.x + en.w / 2;
+          const pcx = p.x + p.w / 2;
+          const distToPlayer = Math.abs(pcx - gCenter);
+          const webSlow = Math.max(0.18, 1 - (en.webStacks || 0) * 0.2);
+
+          if (en.y < en.baseY || (en.vy || 0) < 0) {
+            en.vy = (en.vy || 0) + 1450 * dt;
+            en.y += en.vy * dt;
+            en.x += en.dir * en.speed * 1.45 * webSlow * dt;
+            en.x = Math.max(en.minX, Math.min(en.maxX - en.w, en.x));
+            if (en.y >= en.baseY) {
+              en.y = en.baseY;
+              en.vy = 0;
+              // Seismic Ground-Pound on Landing!
+              this._addShake(10, 0.28);
+              if (typeof this.sound.crateBreak === 'function') this.sound.crateBreak();
+              this._spawnPopup(gCenter, en.y + 80, 'SMASH! 🦍', '#ffd229', '#7b2ff7', 46);
+              this._spawnBurst(gCenter, en.y + en.h, 16, '#9b5de5', 'star');
+              for (const sd of [-1, 1]) {
+                st.projectiles.push({
+                  kind: 'boulder',
+                  x: gCenter + sd * 90,
+                  y: en.y + en.h - 28,
+                  vx: sd * (this.difficulty === 'easy' ? 275 : 345),
+                  vy: -240,
+                  r: 19,
+                  gravity: 540,
+                  friendly: false,
+                  life: 2.8
+                });
+              }
+            }
+          } else if (distToPlayer < 880) {
+            en.dir = pcx < gCenter ? -1 : 1;
+            en.shootTimer -= dt;
+            if (en.shootTimer < 0.75) {
+              en.charge = Math.max(0, 1 - en.shootTimer / 0.75);
+            } else {
+              en.charge = 0;
+              en.x += en.dir * en.speed * 0.65 * webSlow * dt;
+              en.x = Math.max(en.minX, Math.min(en.maxX - en.w, en.x));
+            }
+            if (en.shootTimer <= 0) {
+              en.charge = 0;
+              en.vy = -590;
+              en.shootTimer = this.difficulty === 'easy' ? 3.2 : 2.4;
+              if (typeof this.sound.dinoRoar === 'function') this.sound.dinoRoar();
+              this._spawnPopup(gCenter, en.y + 30, 'ROAAAR! 🦍', '#ffd229', '#7b2ff7', 44);
+            }
+          } else {
+            en.charge = 0;
+            en.x += en.dir * en.speed * webSlow * dt;
+            if (en.x <= en.minX) { en.x = en.minX; en.dir = 1; }
+            else if (en.x + en.w >= en.maxX) { en.x = en.maxX - en.w; en.dir = -1; }
+          }
+        } else if (!enemyWebFrozen && en.type === 'kraken_mech') {
+          // 🐙 POLVO KAIJU GIGANTE (70 HP — Writhing Tentacles & 3-Way Plasma Lightning Volley!)
+          const kCenter = en.x + en.w / 2;
+          const pcx = p.x + p.w / 2;
+          const pcy = p.y + p.h * 0.5;
+          const distToPlayer = Math.abs(pcx - kCenter);
+          const webSlow = Math.max(0.18, 1 - (en.webStacks || 0) * 0.2);
+
+          if (distToPlayer < 920) {
+            en.dir = pcx < kCenter ? -1 : 1;
+            en.shootTimer -= dt;
+            if (en.shootTimer < 0.85) {
+              en.charge = Math.max(0, 1 - en.shootTimer / 0.85);
+            } else {
+              en.charge = 0;
+              en.x += en.dir * en.speed * 0.55 * webSlow * dt;
+              en.x = Math.max(en.minX, Math.min(en.maxX - en.w, en.x));
+            }
+            if (en.shootTimer <= 0) {
+              en.charge = 0;
+              en.shootTimer = this.difficulty === 'easy' ? 2.9 : 2.2;
+              if (typeof this.sound.fireBreath === 'function') this.sound.fireBreath();
+              this._spawnPopup(kCenter, en.y + 40, 'ZAAAP! 🐙', '#7ee8ff', '#6a1b9a', 44);
+              const eyeX = kCenter + en.dir * 45;
+              const eyeY = en.y + 118;
+              const baseAng = Math.atan2(pcy - eyeY, pcx - eyeX);
+              const spd = this.difficulty === 'easy' ? 285 : 355;
+              for (let k = -1; k <= 1; k++) {
+                const a = baseAng + k * 0.22;
+                st.projectiles.push({
+                  kind: 'plasma',
+                  x: eyeX,
+                  y: eyeY,
+                  vx: Math.cos(a) * spd,
+                  vy: Math.sin(a) * spd,
+                  r: 15,
+                  gravity: 0,
+                  friendly: false,
+                  life: 3.4
+                });
+              }
+              this._spawnBurst(eyeX, eyeY, 10, '#21d4fd', 'star');
+            }
+          } else {
+            en.charge = 0;
+            en.x += en.dir * en.speed * webSlow * dt;
+            if (en.x <= en.minX) { en.x = en.minX; en.dir = 1; }
+            else if (en.x + en.w >= en.maxX) { en.x = en.maxX - en.w; en.dir = -1; }
           }
         } else if (!enemyWebFrozen && en.type === 'trex') {
           // =================================================
@@ -2103,8 +2260,8 @@
           const closestY = Math.max(en.y, Math.min(pcy, en.y + en.h));
           if (Math.hypot(closestX - pcx, closestY - pcy) <= tRadius) {
             p.tendrilHitSet.add(en.id);
-            const dmg = en.type === 'trex' ? 3 : 1;
-            this._hitEnemy(en, dmg, en.type === 'trex' ? '-3 TENTÁCULOS!' : 'SLASH!');
+            const dmg = isGiant ? 3 : 2;
+            this._hitEnemy(en, dmg, isGiant ? '-3 TENTÁCULOS!' : 'SLASH!');
             continue;
           }
         }
@@ -2112,7 +2269,7 @@
         // Check Hit by Carnage's Blade / Whip!
         if (atkBox && !p.attackHitSet.has(en.id) && this._overlaps(atkBox.x, atkBox.y, atkBox.w, atkBox.h, en.x, en.y, en.w, en.h)) {
           p.attackHitSet.add(en.id);
-          const dmg = (en.type === 'trex' && p.giantTimer > 0) ? 2 : 1;
+          const dmg = (isGiant && p.giantTimer > 0) ? 2 : 1;
           this._hitEnemy(en, dmg);
           continue;
         }
@@ -2125,11 +2282,11 @@
         if (this._overlaps(p.x - padX, p.y - padTop, p.w + padX * 2, p.h + padTop, en.x, en.y, en.w, en.h)) {
           const isStomp = p.vy > 80 && p.y + p.h - en.y < 42;
           if (isSuper) {
-            if (en.hitCooldown <= 0) this._hitEnemy(en, en.type === 'trex' ? 2 : 1, 'SUPER POW!');
+            if (en.hitCooldown <= 0) this._hitEnemy(en, isGiant ? 2 : 3, 'SUPER POW!');
           } else if (p.inMechaTrex || p.inCarnageMecha) {
-            if (en.hitCooldown <= 0) this._hitEnemy(en, en.type === 'trex' ? 3 : 1, 'MECHA SMASH!');
+            if (en.hitCooldown <= 0) this._hitEnemy(en, isGiant ? 3 : 3, 'MECHA SMASH!');
           } else if (p.giantTimer > 0) {
-            if (en.hitCooldown <= 0) this._hitEnemy(en, en.type === 'trex' ? 2 : 1, 'MEGA SMASH!');
+            if (en.hitCooldown <= 0) this._hitEnemy(en, isGiant ? 2 : 3, 'MEGA SMASH!');
           } else if (isStomp) {
             p.vy = -560;
             p.jumpsLeft = 1;
@@ -2143,12 +2300,22 @@
       }
     }
 
+    _isGiantMonster(en) {
+      return Boolean(en && typeof CG.isGiantMonster === 'function' && CG.isGiantMonster(en.type));
+    }
+
+    _getGiantMonsterLabel(type) {
+      if (type === 'mega_gorilla') return '🦍 GORILA KAIJU';
+      if (type === 'kraken_mech') return '🐙 POLVO KAIJU';
+      return '🤖 MECHA T-REX';
+    }
+
     _webTrapEnemy(en, hitX, hitY) {
       if (en.dead) return;
       const st = this.state;
       const p = st.player;
 
-      if (en.type === 'trex') {
+      if (this._isGiantMonster(en)) {
         if ((en.webLockTimer || 0) > 0) {
           // Already fully bound for 5s! Add a juicy sticky splash without resetting the countdown
           en.webHitAnim = 0.22;
@@ -2172,7 +2339,7 @@
         ];
 
         if (en.webStacks >= 5) {
-          // 5th web locks the colossal Mecha T-Rex head-to-toe for 5 FULL SECONDS with NO FIRE!
+          // 5th web locks ANY colossal Kaiju head-to-toe for 5 FULL SECONDS with NO ATTACKS!
           en.webLockTimer = 5.0;
           en.fireBurstLeft = 0;
           en.charge = 0;
@@ -2183,7 +2350,8 @@
           this._spawnPopup(en.x + en.w / 2, en.y + 62, stageLabels[5], '#ffffff', '#14a6db', 54);
           this._spawnBurst(en.x + en.w / 2, en.y + 100, 26, '#ffffff', 'star');
           this._spawnBurst(en.x + en.w / 2, en.y + 100, 14, '#e6192e', 'circle');
-          this.showToast('🕸️ MECHA T-REX PRESO DOS PÉS À CABEÇA! IMÓVEL E SEM FOGO POR 5s!', 3.2);
+          const gName = this._getGiantMonsterLabel(en.type);
+          this.showToast(`🕸️ ${gName} PRESO DOS PÉS À CABEÇA! IMÓVEL POR 5s!`, 3.2);
         } else {
           if (typeof this.sound.webTrap === 'function') this.sound.webTrap();
           else this.sound.grapple();
@@ -2223,19 +2391,24 @@
           }
           return;
         }
+        if (this._isGiantMonster(en)) {
+          this._triggerEpicMechaExplosion(en);
+          return;
+        }
         this._defeatEnemy(en, customWord);
         return;
       }
-      // Survived hit (Mecha T-Rex takes 100 hits!)
+      // Survived hit (Giant Monsters & tough small monsters!)
+      const isG = this._isGiantMonster(en);
       en.hitFlash = 0.22;
-      en.hitCooldown = en.type === 'trex' ? 0.16 : 0.34;
-      st.score += 25;
-      if (p.superTimer <= 0) p.superEnergy = Math.min(100, p.superEnergy + (en.type === 'trex' ? 4 : 6));
+      en.hitCooldown = isG ? 0.16 : 0.24;
+      st.score += isG ? 25 : 20;
+      if (p.superTimer <= 0) p.superEnergy = Math.min(100, p.superEnergy + (isG ? 4 : 6));
       this.sound.bossHit();
       this._addShake(5, 0.14);
       const word = customWord || `${en.hp}/${en.maxHp}`;
-      const popX = en.type === 'trex' ? p.x + p.w / 2 + p.facing * 45 : en.x + en.w / 2;
-      const popY = en.type === 'trex' ? p.y - 18 : en.y - 12;
+      const popX = isG ? p.x + p.w / 2 + p.facing * 45 : en.x + en.w / 2;
+      const popY = isG ? p.y - 18 : en.y - 12;
       this._spawnPopup(popX, popY, word, '#ffffff', '#e6192e', 32);
       this._spawnBurst(popX, popY + 25, 8, '#21d4fd', 'star');
       this._spawnBurst(popX, popY + 25, 6, '#ffd229', 'circle');
@@ -2353,12 +2526,13 @@
         );
       }
 
+      const gName = this._getGiantMonsterLabel(en.type);
       this._spawnPopup(cx, en.y + 85, 'KA-BOOOOM!! 💥', '#ffffff', '#ff3a00', 64);
       this._spawnPopup(cx + 75, en.y + 185, '+1500!', '#12121a', '#ffd229', 42);
       this.showToast(
-        p.inMechaTrex
+        (en.type === 'trex' && p.inMechaTrex)
           ? '💥 KA-BOOOOM! T-REX RIVAL EXPLODIDO EM MIL PEDAÇOS! +1500!'
-          : '💥 KA-BOOOOM! MECHA T-REX EXPLODIU! +1500 PONTOS!',
+          : `💥 KA-BOOOOM! ${gName} EXPLODIU! +1500 PONTOS!`,
         3.2
       );
 
@@ -2699,8 +2873,9 @@
         const closestX = Math.max(en.x, Math.min(x, en.x + en.w));
         const closestY = Math.max(en.y, Math.min(y, en.y + en.h));
         if (Math.hypot(closestX - x, closestY - y) <= blastR) {
-          const dmg = en.type === 'trex' ? 8 : 1;
-          this._hitEnemy(en, dmg, en.type === 'trex' ? '-8 MÍSSIL! 💥' : 'BOOM!');
+          const isG = this._isGiantMonster(en);
+          const dmg = isG ? 8 : 3;
+          this._hitEnemy(en, dmg, isG ? '-8 MÍSSIL! 💥' : 'BOOM!');
         }
       }
       if (st.boss && st.bossActive && st.boss.state !== 'defeated') {
@@ -2823,15 +2998,17 @@
                 this._webTrapEnemy(en, pr.x, pr.y);
                 consumed = true;
               } else if (pr.kind === 'flame') {
-                if (en.type !== 'trex' || (en.flameTickCd || 0) <= 0) {
+                if (!this._isGiantMonster(en) || (en.flameTickCd || 0) <= 0) {
                   en.flameTickCd = 0.14;
                   this._hitEnemy(en, 1, '🔥 FOGO!');
                 }
               } else if (pr.kind === 'bullet') {
-                this._hitEnemy(en, 1, en.type === 'trex' ? `${Math.max(0, en.hp - 1)}/${en.maxHp}` : 'RATATA!');
+                const isG = this._isGiantMonster(en);
+                this._hitEnemy(en, 1, isG ? `${Math.max(0, en.hp - 1)}/${en.maxHp}` : 'RATATA!');
                 consumed = true;
               } else {
-                const dmg = en.type === 'trex' ? (pr.fromMecha ? 5 : 2) : 1;
+                const isG = this._isGiantMonster(en);
+                const dmg = isG ? (pr.fromMecha ? 5 : 2) : (pr.fromMecha ? 3 : 1);
                 this._hitEnemy(en, dmg, pr.fromMecha ? '🔥 TORRADO!' : 'ZAP!');
                 consumed = true;
               }
@@ -3212,7 +3389,7 @@
       let best = null;
       let bestD = 980;
       for (const en of st.enemies) {
-        if (!en.dead && en.type === 'trex') {
+        if (!en.dead && this._isGiantMonster(en)) {
           const d = Math.abs(en.x + en.w / 2 - pcx);
           if (d < bestD) {
             bestD = d;
@@ -3335,12 +3512,13 @@
       } else if (nearTrex) {
         this.ui.bossWrap.classList.remove('hidden');
         if (this.ui.bossNameTag) {
+          const gLabel = this._getGiantMonsterLabel(nearTrex.type);
           if ((nearTrex.webLockTimer || 0) > 0) {
-            this.ui.bossNameTag.textContent = `🤖 MECHA T-REX — 🕸️ IMÓVEL (${Math.ceil(nearTrex.webLockTimer)}s) • ${nearTrex.hp}/${nearTrex.maxHp}`;
+            this.ui.bossNameTag.textContent = `${gLabel} — 🕸️ IMÓVEL (${Math.ceil(nearTrex.webLockTimer)}s) • ${nearTrex.hp}/${nearTrex.maxHp}`;
           } else if ((nearTrex.webStacks || 0) > 0) {
-            this.ui.bossNameTag.textContent = `🤖 MECHA T-REX — 🕸️ ${nearTrex.webStacks}/5 TEIAS • ${nearTrex.hp}/${nearTrex.maxHp}`;
+            this.ui.bossNameTag.textContent = `${gLabel} — 🕸️ ${nearTrex.webStacks}/5 TEIAS • ${nearTrex.hp}/${nearTrex.maxHp}`;
           } else {
-            this.ui.bossNameTag.textContent = `🤖 MECHA T-REX — ${nearTrex.hp} / ${nearTrex.maxHp} GOLPES`;
+            this.ui.bossNameTag.textContent = `${gLabel} — ${nearTrex.hp} / ${nearTrex.maxHp} GOLPES`;
           }
         }
         const trexPct = Math.max(0, (nearTrex.hp / nearTrex.maxHp) * 100);

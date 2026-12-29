@@ -2898,14 +2898,527 @@
         }
 
         ctx.restore();
+      } else if (en.type === 'spider_bot') {
+        // =====================================================
+        // 🕷️ ARANHA-ROBÔ SALTADORA (Cyber-Spider Monster!)
+        // =====================================================
+        const isWebbed = (en.webTimer || 0) > 0;
+        const scuttle = isWebbed ? 0 : Math.sin(t * 22 + en.id);
+        ctx.translate(cx, bottomY);
+        ctx.fillStyle = 'rgba(8, 8, 16, 0.42)';
+        ctx.beginPath();
+        ctx.ellipse(0, 1, 34, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.scale((en.dir || 1) * (flash ? 1.12 : 1), flash ? 0.88 : 1);
+
+        // 6 Articulated Spiky Mechanical Spider Legs!
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (let leg = -1; leg <= 1; leg++) {
+          const swing = (leg % 2 === 0 ? scuttle : -scuttle) * 7;
+          const bx = leg * 14;
+          const kx = leg * 28 + swing * 0.5;
+          const ky = -34 - Math.abs(swing) * 0.5;
+          const fx = leg * 34 + swing;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 9;
+          ctx.beginPath();
+          ctx.moveTo(bx, -24); ctx.lineTo(kx, ky); ctx.lineTo(fx, -2);
+          ctx.stroke();
+          ctx.strokeStyle = '#3a4259';
+          ctx.lineWidth = 4.5;
+          ctx.stroke();
+          // Glowing neon-green knee joint!
+          ctx.fillStyle = '#39ff14';
+          ctx.beginPath();
+          ctx.arc(kx, ky, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Bulky Armored Spider Abdomen (Back)
+        ctx.fillStyle = flash ? '#ffffff' : '#1b1f2e';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.ellipse(-14, -34, 22, 16, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Glowing Radioactive Green Bio-Reactor Stripe on Abdomen!
+        ctx.fillStyle = '#39ff14';
+        ctx.beginPath();
+        ctx.ellipse(-15, -36, 11, 6, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Metallic Spider Head + 4 Glowing Crimson Eyes + Snapping Pincers!
+        ctx.fillStyle = flash ? '#ffffff' : '#2a3045';
+        ctx.beginPath();
+        ctx.arc(12, -28, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 4 Menacing Red Sensor Eyes
+        for (const [ex, ey, er] of [[16, -34, 4.2], [23, -31, 3.4], [12, -26, 2.8], [21, -24, 3]]) {
+          ctx.fillStyle = '#ff1e38';
+          ctx.beginPath();
+          ctx.arc(ex, ey, er, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(ex + 1, ey - 1, er * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Snapping Metal Pincers
+        const pinch = isWebbed ? 0 : Math.sin(t * 14) * 3;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(22, -20); ctx.lineTo(34, -15 - pinch);
+        ctx.moveTo(20, -17); ctx.lineTo(31, -10 + pinch);
+        ctx.stroke();
+        ctx.strokeStyle = '#c8d4e8';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      } else if (en.type === 'slime_beast') {
+        // =====================================================
+        // 🧪 MONSTRO GOSMA TÓXICO (Bouncy Radioactive Slime Monster!)
+        // =====================================================
+        const isWebbed = (en.webTimer || 0) > 0;
+        const squish = isWebbed ? 0 : Math.sin(t * 7.5 + en.id) * 0.1;
+        ctx.translate(cx, bottomY);
+        ctx.fillStyle = 'rgba(20, 210, 60, 0.38)';
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 38, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.scale((en.dir || 1) * (1 + squish) * (flash ? 1.12 : 1), (1 - squish) * (flash ? 0.88 : 1));
+
+        // Purple Toxic Spikes sticking out of its slimy shoulders!
+        ctx.fillStyle = '#9b5de5';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.8;
+        for (const [sx, sy, rot] of [[-24, -56, -0.6], [-10, -72, -0.2], [8, -74, 0.25], [22, -58, 0.65]]) {
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(rot);
+          ctx.beginPath();
+          ctx.moveTo(-6, 4); ctx.lineTo(0, -16); ctx.lineTo(6, 4); ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Bubbling Neon-Green Gelatinous Monster Body!
+        ctx.fillStyle = flash ? '#ffffff' : '#2ee84a';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-34, 0);
+        ctx.bezierCurveTo(-40, -34, -30, -76, 0, -76);
+        ctx.bezierCurveTo(32, -76, 40, -34, 34, 0);
+        ctx.quadraticCurveTo(22, -7, 12, 0);
+        ctx.quadraticCurveTo(0, -8, -12, 0);
+        ctx.quadraticCurveTo(-24, -6, -34, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner brighter acid sheen & floating slime bubbles!
+        ctx.fillStyle = 'rgba(185, 255, 110, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(-10, -52, 14, 9, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+        for (const [bx, by, br] of [[-18, -24, 5], [14, -18, 6], [6, -62, 4]]) {
+          ctx.fillStyle = '#b4ff4d';
+          ctx.beginPath();
+          ctx.arc(bx, by + Math.sin(t * 5 + bx) * 2.5, br, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Glowing Yellow Fierce Eyes + Wide Jagged Ooze Mouth!
+        for (const ex of [-4, 15]) {
+          ctx.fillStyle = '#ffd229';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(ex, -48, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#12121a';
+          ctx.beginPath();
+          ctx.arc(ex + 2.5, -48, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Wide Acid-Charging Mouth
+        ctx.fillStyle = en.charge > 0.5 ? '#c6ff00' : '#1b3d1e';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(8, -26, 16, 10 + (en.charge || 0) * 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Jagged white fangs
+        ctx.fillStyle = '#ffffff';
+        for (let k = -10; k <= 10; k += 6) {
+          ctx.beginPath();
+          ctx.moveTo(8 + k - 2.5, -34); ctx.lineTo(8 + k, -28); ctx.lineTo(8 + k + 2.5, -34);
+          ctx.fill();
+        }
+      } else if (en.type === 'gargoyle') {
+        // =====================================================
+        // 🦇 GÁRGULA ALADA MUTANTE (Winged Sky-Monster!)
+        // =====================================================
+        const isWebbed = (en.webTimer || 0) > 0;
+        const flap = isWebbed ? 0.25 : Math.sin(t * 14 + en.id);
+        ctx.translate(cx, bottomY - 10);
+        ctx.scale((en.dir || 1) * (flash ? 1.12 : 1), flash ? 0.88 : 1);
+
+        // Huge Flapping Jagged Bat Wings!
+        const wingY = -44 + flap * 26;
+        ctx.fillStyle = '#5a189a';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3.2;
+        // Back wing
+        ctx.beginPath();
+        ctx.moveTo(-6, -42);
+        ctx.lineTo(-42, wingY - 22);
+        ctx.lineTo(-50, wingY + 8);
+        ctx.quadraticCurveTo(-34, wingY - 2, -26, wingY + 14);
+        ctx.quadraticCurveTo(-16, wingY + 2, -8, -24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Front wing
+        ctx.fillStyle = '#7b2cbf';
+        ctx.beginPath();
+        ctx.moveTo(4, -44);
+        ctx.lineTo(-28, wingY - 28);
+        ctx.lineTo(-40, wingY + 4);
+        ctx.quadraticCurveTo(-24, wingY - 4, -14, wingY + 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Muscular Violet Gargoyle Body & Claws
+        ctx.fillStyle = flash ? '#ffffff' : '#3c1663';
+        ctx.beginPath();
+        ctx.ellipse(4, -34, 18, 22, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Horned Monster Head + Glowing Amber Eyes!
+        ctx.fillStyle = flash ? '#ffffff' : '#4d1d82';
+        ctx.beginPath();
+        ctx.arc(14, -54, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Swept-back devil horns
+        ctx.fillStyle = '#181822';
+        ctx.beginPath();
+        ctx.moveTo(8, -64); ctx.lineTo(-4, -80); ctx.lineTo(15, -67); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(16, -65); ctx.lineTo(9, -82); ctx.lineTo(23, -65); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Fierce Glowing Yellow-Orange Eye
+        ctx.fillStyle = en.charge > 0.5 ? '#ff2a44' : '#ffd229';
+        ctx.beginPath();
+        ctx.moveTo(15, -59); ctx.lineTo(25, -55); ctx.lineTo(17, -51); ctx.closePath();
+        ctx.fill();
+        // Sonic energy charge in jaws
+        if ((en.charge || 0) > 0.1) {
+          ctx.fillStyle = 'rgba(200, 90, 255, 0.8)';
+          ctx.beginPath();
+          ctx.arc(27, -48, 4 + en.charge * 10, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (en.type === 'mega_gorilla') {
+        // =====================================================
+        // 🦍 GORILA KAIJU CIBORGUE (Colossal 5-Story Cyber-Kong!)
+        // =====================================================
+        const isWebLocked = (en.webLockTimer || 0) > 0;
+        const stomp = (en.charge > 0 || isWebLocked) ? 0 : Math.sin(t * 4.2 + en.id);
+        const bob = Math.abs(stomp) * 9;
+        const fistPound = isWebLocked ? 0 : Math.sin(t * (en.charge > 0 ? 18 : 6)) * 18;
+        const flipX = (en.dir || -1) === -1 ? 1 : -1;
+
+        ctx.translate(cx, bottomY);
+        ctx.fillStyle = 'rgba(8, 8, 16, 0.54)';
+        ctx.beginPath();
+        ctx.ellipse(0, 3, 185, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Purple cyber-energy aura behind Giant Gorilla
+        const gAura = ctx.createRadialGradient(0, -210 - bob, 20, 0, -210 - bob, 235);
+        gAura.addColorStop(0, en.charge > 0 ? 'rgba(180, 60, 255, 0.42)' : 'rgba(123, 47, 247, 0.24)');
+        gAura.addColorStop(1, 'rgba(123, 47, 247, 0)');
+        ctx.fillStyle = gAura;
+        ctx.beginPath();
+        ctx.arc(0, -210 - bob, 235, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        const shakeX = flash ? (Math.random() - 0.5) * 10 : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0);
+        ctx.translate(shakeX, -bob);
+        ctx.scale(flipX * (flash ? 1.03 : 1), flash ? 0.97 : 1);
+
+        // Massive Muscular Gorilla Legs & Armored Feet
+        ctx.lineCap = 'round';
+        for (const [lx, off] of [[-78, stomp * 12], [68, -stomp * 12]]) {
+          ctx.fillStyle = flash ? '#ffffff' : '#252634';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 6;
+          roundRect(ctx, lx - 42, -135 + off * 0.3, 84, 132, 26);
+          ctx.fill();
+          ctx.stroke();
+          // Silver armored knee plate
+          ctx.fillStyle = '#8b96ad';
+          roundRect(ctx, lx - 30, -96 + off * 0.3, 60, 34, 10);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Back Huge Cyber-Arm & Glowing Purple Power Fist
+        ctx.fillStyle = '#1e1f2c';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6;
+        roundRect(ctx, -188, -280 - fistPound, 78, 175, 32);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#9b5de5';
+        roundRect(ctx, -196, -138 - fistPound, 92, 66, 20);
+        ctx.fill();
+        ctx.stroke();
+
+        // Colossal Broad Gorilla Torso & Cyber Chest Plate!
+        ctx.fillStyle = flash ? '#ffffff' : '#2d2f40';
+        ctx.beginPath();
+        ctx.ellipse(0, -225, 132, 128, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Armored Silver Pectoral Plates & Glowing Neon-Purple Reactor Core!
+        ctx.fillStyle = '#5c667d';
+        roundRect(ctx, -96, -290, 192, 92, 22);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = en.charge > 0 ? '#ffd229' : '#c77dff';
+        ctx.beginPath();
+        ctx.arc(-16, -244, 28 + (en.charge || 0) * 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-16, -244, 12, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Giant Silver Spiked Cyber Shoulder Pauldrons!
+        for (const sx of [-115, 108]) {
+          ctx.fillStyle = '#7c879e';
+          roundRect(ctx, sx - 42, -335, 84, 58, 18);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Front Giant Cyber-Arm & Pounding Purple Gauntlet!
+        ctx.fillStyle = flash ? '#ffffff' : '#2a2c3d';
+        roundRect(ctx, 84, -278 + fistPound, 82, 180, 32);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#a663ff';
+        roundRect(ctx, 76, -134 + fistPound, 98, 68, 22);
+        ctx.fill();
+        ctx.stroke();
+        // Glowing knuckle energy strips
+        ctx.fillStyle = '#ffd229';
+        ctx.fillRect(88, -112 + fistPound, 74, 14);
+
+        // Fierce Roaring Cyber-Gorilla Head! (facing LEFT in local space)
+        ctx.fillStyle = flash ? '#ffffff' : '#262838';
+        ctx.beginPath();
+        ctx.ellipse(-28, -350, 74, 62, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Silver cyber-helmet crest
+        ctx.fillStyle = '#8b96ad';
+        ctx.beginPath();
+        ctx.arc(-22, -372, 54, Math.PI, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Glowing Amber Cyber-Visor Eye!
+        ctx.fillStyle = en.charge > 0 ? '#ff2a44' : '#ffd229';
+        roundRect(ctx, -84, -372, 52, 20, 8);
+        ctx.fill();
+        ctx.stroke();
+        // Roaring Fanged Gorilla Jaws!
+        ctx.fillStyle = '#120816';
+        roundRect(ctx, -98, -342, 72, 34 + (en.charge || 0) * 14, 12);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        for (let k = 0; k < 4; k++) {
+          const tx = -90 + k * 16;
+          ctx.beginPath();
+          ctx.moveTo(tx, -342); ctx.lineTo(tx + 6, -326); ctx.lineTo(tx + 12, -342);
+          ctx.fill();
+        }
+
+        // Progressive 5-Layer Symbiote Webbing on Giant Gorilla!
+        if ((en.webStacks || 0) > 0) {
+          this._drawTrexProgressiveWebs(ctx, en, 420, 405, t);
+        }
+
+        ctx.restore();
+      } else if (en.type === 'kraken_mech') {
+        // =====================================================
+        // 🐙 POLVO KAIJU GIGANTE (Colossal 5-Story Tentacle Titan!)
+        // =====================================================
+        const isWebLocked = (en.webLockTimer || 0) > 0;
+        const hover = isWebLocked ? 0 : Math.sin(t * 2.8 + en.id) * 12;
+        const flipX = (en.dir || -1) === -1 ? 1 : -1;
+
+        ctx.translate(cx, bottomY);
+        ctx.fillStyle = 'rgba(8, 8, 16, 0.5)';
+        ctx.beginPath();
+        ctx.ellipse(0, 3, 195, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Electric-Cyan Bio-Plasma Aura
+        const kAura = ctx.createRadialGradient(0, -230 + hover, 22, 0, -230 + hover, 245);
+        kAura.addColorStop(0, en.charge > 0 ? 'rgba(33, 212, 253, 0.45)' : 'rgba(142, 45, 226, 0.28)');
+        kAura.addColorStop(1, 'rgba(33, 212, 253, 0)');
+        ctx.fillStyle = kAura;
+        ctx.beginPath();
+        ctx.arc(0, -230 + hover, 245, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        const shakeX = flash ? (Math.random() - 0.5) * 10 : (isWebLocked ? Math.sin(t * 36) * 2.4 : 0);
+        ctx.translate(shakeX, hover);
+        ctx.scale(flipX * (flash ? 1.03 : 1), flash ? 0.97 : 1);
+
+        // 6 Colossal Writhing Biomechanical Tentacles!
+        ctx.lineCap = 'round';
+        const tentSpecs = [
+          { sx: -110, ex: -195, c1x: -185, c1y: -120, ph: 0.0, col: '#4a148c' },
+          { sx: -65,  ex: -115, c1x: -125, c1y: -90,  ph: 1.1, col: '#6a1b9a' },
+          { sx: -20,  ex: -35,  c1x: -55,  c1y: -85,  ph: 2.2, col: '#7b2cbf' },
+          { sx: 30,   ex: 55,   c1x: 75,   c1y: -90,  ph: 3.3, col: '#6a1b9a' },
+          { sx: 80,   ex: 140,  c1x: 155,  c1y: -105, ph: 4.4, col: '#7b2cbf' },
+          { sx: 118,  ex: 205,  c1x: 210,  c1y: -130, ph: 5.5, col: '#4a148c' }
+        ];
+        for (const ts of tentSpecs) {
+          const wv = isWebLocked ? 0 : Math.sin(t * 4.5 + ts.ph) * 26;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 36;
+          ctx.beginPath();
+          ctx.moveTo(ts.sx, -210);
+          ctx.quadraticCurveTo(ts.c1x + wv, ts.c1y, ts.ex - wv * 0.6, -12);
+          ctx.stroke();
+
+          ctx.strokeStyle = flash ? '#ffffff' : ts.col;
+          ctx.lineWidth = 24;
+          ctx.stroke();
+
+          // Glowing cyan cyber-suckers along tentacle!
+          ctx.fillStyle = '#21d4fd';
+          for (const u of [0.35, 0.62, 0.85]) {
+            const m = 1 - u;
+            const px = m * m * ts.sx + 2 * m * u * (ts.c1x + wv) + u * u * (ts.ex - wv * 0.6);
+            const py = m * m * (-210) + 2 * m * u * ts.c1y + u * u * (-12);
+            ctx.beginPath();
+            ctx.arc(px, py, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Giant Bulbous Armored Kraken Dome Head!
+        ctx.fillStyle = flash ? '#ffffff' : '#5e1a99';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.ellipse(0, -295, 136, 118, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Armored Obsidian Cyber-Crown Fins!
+        ctx.fillStyle = '#1e2236';
+        for (const [fx, fy, rot] of [[-95, -365, -0.5], [0, -408, 0], [95, -365, 0.5]]) {
+          ctx.save();
+          ctx.translate(fx, fy);
+          ctx.rotate(rot);
+          ctx.beginPath();
+          ctx.moveTo(-24, 24); ctx.lineTo(0, -34); ctx.lineTo(24, 24); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+
+        // Glowing Electric-Cyan Forehead Bio-Core!
+        ctx.fillStyle = en.charge > 0 ? '#ffffff' : '#21d4fd';
+        ctx.beginPath();
+        ctx.ellipse(-20, -352, 34, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Three Giant Fierce Glowing Golden-Red Kaiju Eyes!
+        for (const [ex, ey, er] of [[-78, -288, 24], [-18, -294, 30], [44, -284, 22]]) {
+          ctx.fillStyle = en.charge > 0 ? '#ff2a44' : '#ffd229';
+          ctx.beginPath();
+          ctx.arc(ex, ey, er, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#12121a';
+          ctx.beginPath();
+          ctx.ellipse(ex - 4, ey, er * 0.28, er * 0.62, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Armored Plasma Cannon Beak below Eyes!
+        ctx.fillStyle = '#191b2b';
+        ctx.beginPath();
+        ctx.moveTo(-64, -242); ctx.lineTo(-22, -198); ctx.lineTo(20, -242); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        if ((en.charge || 0) > 0.1) {
+          const r = 18 + en.charge * 46;
+          const pg = ctx.createRadialGradient(-22, -225, 4, -22, -225, r);
+          pg.addColorStop(0, '#ffffff');
+          pg.addColorStop(0.5, '#21d4fd');
+          pg.addColorStop(1, 'rgba(33, 212, 253, 0)');
+          ctx.fillStyle = pg;
+          ctx.beginPath();
+          ctx.arc(-22, -225, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Progressive 5-Layer Symbiote Webbing on Giant Kraken!
+        if ((en.webStacks || 0) > 0) {
+          this._drawTrexProgressiveWebs(ctx, en, 440, 415, t);
+        }
+
+        ctx.restore();
       }
 
       ctx.restore();
 
-      // World-space non-flipped overlays: Bandit Web Cocoon OR Colossal Mecha T-Rex Web Counter Pill!
-      if (en.type !== 'trex' && (en.webTimer || 0) > 0) {
+      // World-space non-flipped overlays: Mini HP bar for tough small monsters, Web Cocoon, OR Giant Kaiju Web Counter!
+      const isGiant = en.type === 'trex' || en.type === 'mega_gorilla' || en.type === 'kraken_mech';
+      if (!isGiant && en.maxHp > 1 && en.hp < en.maxHp) {
+        const bw = 48;
+        const bx = cx - bw / 2;
+        const by = en.y - 16;
+        ctx.save();
+        ctx.fillStyle = '#12121a';
+        roundRect(ctx, bx - 2, by - 2, bw + 4, 10, 5);
+        ctx.fill();
+        ctx.fillStyle = '#ff2a44';
+        roundRect(ctx, bx, by, Math.max(4, bw * (en.hp / en.maxHp)), 6, 3);
+        ctx.fill();
+        ctx.restore();
+      }
+      if (!isGiant && (en.webTimer || 0) > 0) {
         this._drawBanditWebCocoon(ctx, en, t);
-      } else if (en.type === 'trex' && (en.webStacks || 0) > 0) {
+      } else if (isGiant && (en.webStacks || 0) > 0) {
         this._drawTrexWebBadge(ctx, en, t);
       }
     }
@@ -3363,6 +3876,74 @@
         ctx.beginPath();
         ctx.arc(0, 0, r * 0.54, 0, Math.PI * 2);
         ctx.stroke();
+      } else if (pr.kind === 'acid') {
+        // Bubbling Neon-Green Toxic Slime Acid Glob!
+        ctx.fillStyle = '#39ff14';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, pr.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#d9ff66';
+        ctx.beginPath();
+        ctx.arc(-3, -3, pr.r * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pr.kind === 'sonic') {
+        // Glowing Neon-Purple Gargoyle Sonic Energy Orb!
+        ctx.fillStyle = '#c77dff';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, pr.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, pr.r * 0.55, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (pr.kind === 'boulder') {
+        // Seismic Gorilla Kaiju Cracked Energy Rock!
+        ctx.fillStyle = '#5a5f78';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        for (let k = 0; k < 7; k++) {
+          const a = (Math.PI * 2 * k) / 7;
+          const rr = pr.r * (k % 2 === 0 ? 1.05 : 0.78);
+          if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#c77dff';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-7, -5); ctx.lineTo(0, 2); ctx.lineTo(8, -4);
+        ctx.stroke();
+      } else if (pr.kind === 'plasma') {
+        // Kraken Kaiju Electric-Cyan Lightning Plasma Orb!
+        const pg = ctx.createRadialGradient(0, 0, 2, 0, 0, pr.r * 1.7);
+        pg.addColorStop(0, '#ffffff');
+        pg.addColorStop(0.5, '#21d4fd');
+        pg.addColorStop(1, 'rgba(33, 212, 253, 0)');
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.arc(0, 0, pr.r * 1.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#21d4fd';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, pr.r * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, pr.r * 0.38, 0, Math.PI * 2);
+        ctx.fill();
       } else if (pr.kind === 'web') {
         // Bouncy Spider-Man Web Ball!
         ctx.fillStyle = '#ffffff';

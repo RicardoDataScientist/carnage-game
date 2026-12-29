@@ -110,15 +110,15 @@
         ...orbRow(4640, STREET_Y - 45, 4, 54)
       ],
       enemies: [
-        { type: 'patrol', x: 960, y: STREET_Y - 42, minX: 780, maxX: 1140 },
-        { type: 'drone', x: 1450, y: 325, minX: 1280, maxX: 1640 },
+        { type: 'spider_bot', x: 960, y: STREET_Y - 42, minX: 780, maxX: 1140 },
+        { type: 'gargoyle', x: 1450, y: 315, minX: 1280, maxX: 1640 },
         { type: 'trex', x: 1860, y: STREET_Y - 42, minX: 1620, maxX: 2340, dir: -1 },
-        { type: 'patrol', x: 2850, y: STREET_Y - 42, minX: 2680, maxX: 3120 },
+        { type: 'slime_beast', x: 2850, y: STREET_Y - 42, minX: 2680, maxX: 3120 },
         { type: 'drone', x: 2620, y: 260, minX: 2440, maxX: 2820 },
         { type: 'turret', x: 3340, y: 368, dir: -1 },
-        { type: 'drone', x: 3820, y: 295, minX: 3640, maxX: 4000 },
-        { type: 'patrol', x: 3920, y: STREET_Y - 42, minX: 3720, maxX: 4160 },
-        { type: 'patrol', x: 4680, y: STREET_Y - 42, minX: 4480, maxX: 4920 },
+        { type: 'gargoyle', x: 3820, y: 290, minX: 3640, maxX: 4000 },
+        { type: 'mega_gorilla', x: 3940, y: STREET_Y - 42, minX: 3680, maxX: 4280, dir: -1 },
+        { type: 'spider_bot', x: 4680, y: STREET_Y - 42, minX: 4480, maxX: 4920 },
         { type: 'drone', x: 4820, y: 335, minX: 4600, maxX: 4940 }
       ]
     },
@@ -208,18 +208,18 @@
         ...orbRow(5340, STREET_Y - 45, 4, 54)
       ],
       enemies: [
-        { type: 'patrol', x: 960, y: STREET_Y - 42, minX: 760, maxX: 1240 },
+        { type: 'slime_beast', x: 960, y: STREET_Y - 42, minX: 760, maxX: 1240 },
         { type: 'turret', x: 1320, y: 293, dir: -1 },
-        { type: 'trex', x: 1580, y: STREET_Y - 42, minX: 1420, maxX: 1920, dir: -1 },
-        { type: 'drone', x: 1820, y: 300, minX: 1620, maxX: 2040 },
-        { type: 'patrol', x: 2060, y: STREET_Y - 42, minX: 1840, maxX: 2300 },
+        { type: 'mega_gorilla', x: 1580, y: STREET_Y - 42, minX: 1400, maxX: 1960, dir: -1 },
+        { type: 'gargoyle', x: 1820, y: 295, minX: 1620, maxX: 2040 },
+        { type: 'spider_bot', x: 2060, y: STREET_Y - 42, minX: 1840, maxX: 2300 },
         { type: 'drone', x: 2880, y: 295, minX: 2680, maxX: 3060 },
-        { type: 'drone', x: 3680, y: 260, minX: 3420, maxX: 3860 },
+        { type: 'gargoyle', x: 3680, y: 260, minX: 3420, maxX: 3860 },
         { type: 'patrol', x: 3660, y: STREET_Y - 42, minX: 3420, maxX: 3880 },
-        { type: 'trex', x: 4180, y: STREET_Y - 42, minX: 3980, maxX: 4460, dir: -1 },
+        { type: 'kraken_mech', x: 4180, y: STREET_Y - 42, minX: 3960, maxX: 4480, dir: -1 },
         { type: 'turret', x: 4410, y: 368, dir: -1 },
-        { type: 'patrol', x: 4920, y: STREET_Y - 42, minX: 4680, maxX: 5060 },
-        { type: 'patrol', x: 5360, y: STREET_Y - 42, minX: 5220, maxX: 5540 },
+        { type: 'slime_beast', x: 4920, y: STREET_Y - 42, minX: 4680, maxX: 5060 },
+        { type: 'spider_bot', x: 5360, y: STREET_Y - 42, minX: 5220, maxX: 5540 },
         { type: 'drone', x: 5420, y: 325, minX: 5200, maxX: 5560 }
       ]
     },
@@ -302,10 +302,10 @@
         ...orbRow(3280, 390, 3, 56)
       ],
       enemies: [
-        { type: 'patrol', x: 760, y: STREET_Y - 42, minX: 640, maxX: 960 },
-        { type: 'drone', x: 1080, y: 260, minX: 900, maxX: 1260 },
-        { type: 'trex', x: 1380, y: STREET_Y - 42, minX: 1220, maxX: 1680, dir: -1 },
-        { type: 'patrol', x: 1680, y: STREET_Y - 42, minX: 1520, maxX: 1920 },
+        { type: 'spider_bot', x: 760, y: STREET_Y - 42, minX: 640, maxX: 960 },
+        { type: 'gargoyle', x: 1080, y: 255, minX: 900, maxX: 1260 },
+        { type: 'kraken_mech', x: 1380, y: STREET_Y - 42, minX: 1220, maxX: 1680, dir: -1 },
+        { type: 'slime_beast', x: 1680, y: STREET_Y - 42, minX: 1520, maxX: 1920 },
         { type: 'turret', x: 1700, y: 348, dir: -1 }
       ]
     }
@@ -355,7 +355,60 @@
       orbs: [
         ...orbRow(250, STREET_Y - 45, 4, 48)
       ],
-      enemies: []
+      enemies: [
+        { type: 'spider_bot', x: 540, y: STREET_Y - 42, minX: 420, maxX: 670, dir: -1 },
+        { type: 'gargoyle', x: 640, y: 300, minX: 480, maxX: 780, dir: -1 }
+      ]
+    };
+  }
+
+  function isGiantMonster(type) {
+    return type === 'trex' || type === 'mega_gorilla' || type === 'kraken_mech';
+  }
+
+  function createEnemyInstance(e, id, difficulty, heat = 0) {
+    const easy = difficulty === 'easy';
+    const type = e.type;
+    const specs = {
+      patrol:       { w: 60,  h: 96,  hp: 1,   spd: (easy ? 88 : 118) + heat * 26, flying: false },
+      drone:        { w: 64,  h: 86,  hp: 1,   spd: (easy ? 95 : 128) + heat * 26, flying: true  },
+      turret:       { w: 64,  h: 98,  hp: 1,   spd: 0,                             flying: false },
+      spider_bot:   { w: 78,  h: 64,  hp: 2,   spd: (easy ? 118 : 152) + heat * 28, flying: false },
+      slime_beast:  { w: 76,  h: 84,  hp: 3,   spd: (easy ? 72 : 96) + heat * 20,  flying: false },
+      gargoyle:     { w: 88,  h: 82,  hp: 2,   spd: (easy ? 105 : 138) + heat * 28, flying: true  },
+      trex:         { w: 350, h: 420, hp: 100, spd: easy ? 42 : 56,               flying: false },
+      mega_gorilla: { w: 300, h: 390, hp: 55,  spd: easy ? 58 : 76,               flying: false },
+      kraken_mech:  { w: 315, h: 405, hp: 70,  spd: easy ? 46 : 62,               flying: false }
+    };
+    const sp = specs[type] || specs.patrol;
+    const adjY = sp.flying ? e.y - 26 : e.y - (sp.h - 42);
+    const giant = isGiantMonster(type);
+    return {
+      id,
+      type,
+      x: e.x,
+      y: adjY,
+      w: sp.w,
+      h: sp.h,
+      vy: 0,
+      dir: e.dir || 1,
+      minX: e.minX ?? e.x - 180,
+      maxX: e.maxX ?? e.x + 280,
+      baseY: adjY,
+      speed: sp.spd,
+      hp: sp.hp,
+      maxHp: sp.hp,
+      dead: false,
+      hitFlash: 0,
+      hitCooldown: 0,
+      flameTickCd: 0,
+      charge: 0,
+      fireBurstLeft: 0,
+      fireBurstTimer: 0,
+      hopTimer: type === 'spider_bot' ? (1.1 + (id % 3) * 0.45) : (type === 'mega_gorilla' ? 2.4 : 0),
+      shootTimer: giant
+        ? (easy ? 2.6 : 2.0)
+        : ((easy ? 2.4 : 1.75) - heat * 0.3 + (id % 3) * 0.4)
     };
   }
 
@@ -382,42 +435,17 @@
     }
     out.archetype = archetype;
 
-    const easy = difficulty === 'easy';
     // Gently scale speed/action as the player swings deeper into the city
     const heat = Math.min(1, chunkIdx / 24);
-    const makeEnemy = (type, x, y, minX, maxX, dir = -1) => {
-      const id = out.nextEnemyId++;
-      const isTrex = type === 'trex';
-      const h = isTrex ? 420 : (type === 'drone' ? 86 : (type === 'turret' ? 98 : 96));
-      const w = isTrex ? 350 : (type === 'drone' ? 64 : (type === 'turret' ? 64 : 60));
-      const adjY = type === 'drone' ? y - 26 : y - (h - 42);
-      const maxHp = isTrex ? 100 : 1;
-      return {
-        id,
-        type,
-        x,
-        y: adjY,
-        w,
-        h,
-        dir,
-        minX: minX ?? x - 180,
-        maxX: maxX ?? x + 280,
-        baseY: adjY,
-        speed: isTrex ? (easy ? 42 : 56) : ((type === 'drone' ? (easy ? 95 : 130) : (easy ? 90 : 122)) + heat * 30),
-        hp: maxHp,
-        maxHp,
-        dead: false,
-        hitFlash: 0,
-        hitCooldown: 0,
-        charge: 0,
-        fireBurstLeft: 0,
-        fireBurstTimer: 0,
-        shootTimer: isTrex ? (easy ? 2.6 : 2.0) : ((easy ? 2.4 : 1.75) - heat * 0.35 + Math.random() * 0.5)
-      };
-    };
+    const groundTypes = ['patrol', 'spider_bot', 'slime_beast'];
+    const skyTypes = ['drone', 'gargoyle'];
+    const pickGround = () => groundTypes[randInt(0, groundTypes.length - 1)];
+    const pickSky = () => skyTypes[randInt(0, skyTypes.length - 1)];
+    const makeEnemy = (type, x, y, minX, maxX, dir = -1) =>
+      createEnemyInstance({ type, x, y, minX, maxX, dir }, out.nextEnemyId++, difficulty, heat);
 
     if (archetype === 0) {
-      // Avenida Clássica: varanda + toldo elástico + arco de orbes no céu + robô patrulha
+      // Avenida Clássica: varanda + toldo elástico + arco de orbes no céu + monstros de rua
       out.chunkWidth = randInt(720, 820);
       const ledgeY = randInt(365, 425);
       out.platforms.push({ x: startX + 220, y: ledgeY, w: randInt(200, 250), h: 24, kind: 'ledge' });
@@ -425,23 +453,23 @@
       out.crates.push({ x: startX + 540, y: STREET_Y - 44, w: 44, h: 44, broken: false });
       out.orbs.push(...orbArc(startX + 120, 310, 5, 62, randInt(65, 95)).map((o) => ({ ...o, collected: false })));
       out.orbs.push(...orbRow(startX + 250, ledgeY - 40, 3, 56).map((o) => ({ ...o, collected: false })));
-      out.enemies.push(makeEnemy('patrol', startX + 340, STREET_Y - 42, startX + 180, startX + 510, 1));
-      if (chunkIdx >= 2 && Math.random() < 0.65) {
-        out.enemies.push(makeEnemy('drone', startX + 560, randInt(250, 330), startX + 410, startX + 680, -1));
+      out.enemies.push(makeEnemy(pickGround(), startX + 340, STREET_Y - 42, startX + 180, startX + 510, 1));
+      if (chunkIdx >= 1 && Math.random() < 0.72) {
+        out.enemies.push(makeEnemy(pickSky(), startX + 560, randInt(250, 330), startX + 410, startX + 680, -1));
       }
     } else if (archetype === 1) {
-      // Corredor de Drones Aéreos: varandas em escada + batalha aérea de teia!
+      // Corredor Aéreo: Gárgulas & Bandidos a Jato + monstro terrestre!
       out.chunkWidth = randInt(780, 880);
       out.platforms.push({ x: startX + 110, y: 425, w: 210, h: 24, kind: 'ledge' });
       out.platforms.push({ x: startX + 410, y: randInt(265, 315), w: 220, h: 24, kind: 'ledge' });
       out.orbs.push(...orbArc(startX + 140, 260, 6, 68, 85).map((o) => ({ ...o, collected: false })));
-      out.enemies.push(makeEnemy('drone', startX + 260, 310, startX + 120, startX + 430, 1));
-      out.enemies.push(makeEnemy('drone', startX + 540, 210, startX + 390, startX + 710, -1));
-      if (Math.random() < 0.7) {
-        out.enemies.push(makeEnemy('patrol', startX + 470, STREET_Y - 42, startX + 310, startX + 690, -1));
+      out.enemies.push(makeEnemy('gargoyle', startX + 260, 305, startX + 120, startX + 430, 1));
+      out.enemies.push(makeEnemy(pickSky(), startX + 540, 210, startX + 390, startX + 710, -1));
+      if (Math.random() < 0.78) {
+        out.enemies.push(makeEnemy(pickGround(), startX + 470, STREET_Y - 42, startX + 310, startX + 690, -1));
       }
     } else if (archetype === 2) {
-      // Zona dos Guindastes: plataforma móvel neon + torre de espuma
+      // Zona dos Guindastes: plataforma móvel neon + atirador + aranha/gosma na rua
       out.chunkWidth = randInt(780, 860);
       const vertical = Math.random() < 0.5;
       out.movingPlatforms.push({
@@ -461,41 +489,40 @@
       const deckY = randInt(340, 395);
       out.platforms.push({ x: startX + 490, y: deckY, w: 220, h: 24, kind: 'ledge' });
       out.enemies.push(makeEnemy('turret', startX + 635, deckY - 42, startX + 500, startX + 700, -1));
+      out.enemies.push(makeEnemy(Math.random() < 0.5 ? 'spider_bot' : 'slime_beast', startX + 380, STREET_Y - 42, startX + 220, startX + 590, -1));
       out.crates.push({ x: startX + 110, y: STREET_Y - 44, w: 44, h: 44, broken: false });
       out.orbs.push(...orbRow(startX + 200, STREET_Y - 45, 5, 56).map((o) => ({ ...o, collected: false })));
       out.orbs.push(...orbArc(startX + 340, 250, 4, 62, 60).map((o) => ({ ...o, collected: false })));
     } else if (archetype === 3) {
-      // Parque de Toldos & Voos Gigantes no Céu!
+      // Parque de Toldos & Monstros Saltadores!
       out.chunkWidth = randInt(780, 860);
       out.awnings.push({ x: startX + 110, y: STREET_Y - 18, w: 112, h: 20, bounceAnim: 0 });
       out.awnings.push({ x: startX + 440, y: STREET_Y - 18, w: 112, h: 20, bounceAnim: 0 });
       out.platforms.push({ x: startX + 275, y: 295, w: 185, h: 24, kind: 'ledge' });
       out.orbs.push(...orbArc(startX + 110, 250, 7, 68, 95).map((o) => ({ ...o, collected: false })));
-      out.enemies.push(makeEnemy('patrol', startX + 310, STREET_Y - 42, startX + 235, startX + 420, 1));
-      out.enemies.push(makeEnemy('drone', startX + 580, 290, startX + 440, startX + 730, -1));
+      out.enemies.push(makeEnemy('spider_bot', startX + 310, STREET_Y - 42, startX + 235, startX + 430, 1));
+      out.enemies.push(makeEnemy(pickSky(), startX + 580, 290, startX + 440, startX + 730, -1));
     } else if (archetype === 4) {
-      // Viaduto Elevado: passarela longa com ação em cima e embaixo
+      // Viaduto Elevado: passarela longa com monstros em cima e embaixo
       out.chunkWidth = randInt(820, 920);
       const bridgeW = randInt(350, 430);
       const bridgeY = randInt(365, 405);
       out.platforms.push({ x: startX + 180, y: bridgeY, w: bridgeW, h: 26, kind: 'ledge' });
       out.orbs.push(...orbRow(startX + 220, bridgeY - 44, 5, 60).map((o) => ({ ...o, collected: false })));
       out.orbs.push(...orbRow(startX + 240, STREET_Y - 45, 4, 64).map((o) => ({ ...o, collected: false })));
-      out.enemies.push(makeEnemy('patrol', startX + 320, bridgeY - 42, startX + 195, startX + 170 + bridgeW - 20, 1));
-      out.enemies.push(makeEnemy('patrol', startX + 410, STREET_Y - 42, startX + 180, startX + 640, -1));
+      out.enemies.push(makeEnemy(pickGround(), startX + 320, bridgeY - 42, startX + 195, startX + 170 + bridgeW - 20, 1));
+      out.enemies.push(makeEnemy('slime_beast', startX + 410, STREET_Y - 42, startX + 180, startX + 640, -1));
       out.crates.push({ x: startX + 660, y: STREET_Y - 44, w: 44, h: 44, broken: false });
     } else {
-      // Beco do Tesouro: caixas de bônus + estrela/recompensa no alto!
+      // Beco do Tesouro: caixas de bônus + monstros guardiões!
       out.chunkWidth = randInt(720, 800);
       out.platforms.push({ x: startX + 250, y: 270, w: 220, h: 24, kind: 'ledge' });
       out.awnings.push({ x: startX + 115, y: STREET_Y - 18, w: 112, h: 20, bounceAnim: 0 });
       out.crates.push({ x: startX + 320, y: STREET_Y - 44, w: 44, h: 44, broken: false });
       out.crates.push({ x: startX + 375, y: STREET_Y - 44, w: 44, h: 44, broken: false });
       out.orbs.push(...orbRow(startX + 275, 225, 4, 52).map((o) => ({ ...o, collected: false })));
-      out.enemies.push(makeEnemy('drone', startX + 510, 325, startX + 380, startX + 660, -1));
-      if (chunkIdx >= 1) {
-        out.enemies.push(makeEnemy('patrol', startX + 540, STREET_Y - 42, startX + 430, startX + 670, -1));
-      }
+      out.enemies.push(makeEnemy('gargoyle', startX + 510, 315, startX + 380, startX + 660, -1));
+      out.enemies.push(makeEnemy(pickGround(), startX + 540, STREET_Y - 42, startX + 430, startX + 670, -1));
     }
 
     // Spawn a Golden Star high in the sky every 3 chunks for big aerial combo rewards!
@@ -525,10 +552,14 @@
       });
     }
 
-    // Spawn a Colossal Skyscraper-Sized Mecha T-Rex (100 HP!) in chunk 1 and every 4 chunks!
-    if (chunkIdx === 1 || (chunkIdx > 1 && chunkIdx % 4 === 1)) {
-      const tx = startX + Math.round(out.chunkWidth * 0.45);
-      out.enemies.push(makeEnemy('trex', tx, STREET_Y - 42, startX + 40, startX + out.chunkWidth + 140, -1));
+    // Spawn a Rotating Colossal Kaiju Titan every 2 chunks!
+    // Cycles: 🦍 Gorila Kaiju -> 🤖 Mecha T-Rex -> 🐙 Polvo Kaiju -> 🤖 Mecha T-Rex -> ...
+    if (chunkIdx % 2 === 1) {
+      const titanCycle = ['mega_gorilla', 'trex', 'kraken_mech', 'trex'];
+      const titanIdx = Math.floor(chunkIdx / 2) % titanCycle.length;
+      const titanType = titanCycle[titanIdx];
+      const tx = startX + Math.round(out.chunkWidth * 0.44);
+      out.enemies.push(makeEnemy(titanType, tx, STREET_Y - 42, startX + 40, startX + out.chunkWidth + 140, -1));
     }
 
     return out;
@@ -551,5 +582,7 @@
   window.CarnageGame.LEVELS = LEVELS;
   window.CarnageGame.createInfiniteLevel = createInfiniteLevel;
   window.CarnageGame.generateInfiniteChunk = generateInfiniteChunk;
+  window.CarnageGame.createEnemyInstance = createEnemyInstance;
+  window.CarnageGame.isGiantMonster = isGiantMonster;
   window.CarnageGame.getBuildingAtX = getBuildingAtX;
 })();
