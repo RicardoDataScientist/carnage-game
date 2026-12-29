@@ -71,7 +71,10 @@
         menuFsLabel: document.getElementById('menu-fs-label'),
         touchControls: document.getElementById('touch-controls'),
         touchGrapple: document.getElementById('touch-grapple'),
-        touchSuper: document.getElementById('touch-super')
+        touchSuper: document.getElementById('touch-super'),
+        touchWebshot: document.getElementById('touch-webshot'),
+        touchTendril: document.getElementById('touch-tendril'),
+        touchAttack: document.getElementById('touch-attack')
       };
 
       this.mode = 'menu'; // menu | playing | paused | result
@@ -413,8 +416,12 @@
         const keyMap = {
           left: 'left',
           right: 'right',
+          up: 'up',
+          down: 'down',
           jump: 'jump',
           attack: 'attack',
+          webShot: 'webShot',
+          tendrilStorm: 'tendrilStorm',
           grapple: 'grapple',
           super: 'superPower'
         };
@@ -424,6 +431,10 @@
         const press = (e) => {
           e.preventDefault();
           this.keys[prop] = true;
+          if (prop === 'attack') this.attackBuffer = 0.16;
+          if (prop === 'webShot') this.webShotBuffer = 0.18;
+          if (prop === 'tendrilStorm') this.tendrilBuffer = 0.2;
+          if (prop === 'superPower') this.superBuffer = 0.22;
           btn.classList.add('pressed');
         };
         const release = (e) => {
@@ -2956,9 +2967,20 @@
         this.ui.bossWrap.classList.add('hidden');
       }
 
-      // Touch button contextual highlights (Web is ALWAYS ready to shoot anywhere!)
+      // Touch button contextual highlights & Mecha T-Rex mode labels!
       this.ui.touchGrapple.classList.toggle('highlight', true);
       this.ui.touchSuper.classList.toggle('ready', superReady || p.superTimer > 0);
+      if (this.ui.touchWebshot) {
+        this.ui.touchWebshot.style.opacity = p.inMechaTrex ? '0.35' : '';
+      }
+      if (this.ui.touchTendril) {
+        const sp = this.ui.touchTendril.querySelector('span');
+        if (sp) sp.textContent = p.inMechaTrex ? 'MEGA 🔥' : 'TENTÁC.';
+      }
+      if (this.ui.touchAttack) {
+        const sp = this.ui.touchAttack.querySelector('span');
+        if (sp) sp.textContent = p.inMechaTrex ? 'FOGO 🔥' : 'GOLPE';
+      }
 
       // Live Visual Keycap Dock (PC): lights up pressed keys & adapts icons when piloting Mecha T-Rex!
       if (this.ui.vkeys && this.ui.vkeys.length) {

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Carnage: Aventura na Cidade!</title>
-  <link rel="stylesheet" href="style.css?v=19" />
+  <link rel="stylesheet" href="style.css?v=20" />
 </head>
 <body>
   <div id="game-shell">
@@ -348,22 +348,26 @@
 
     <!-- Mobile / Tablet On-Screen Touch Controls -->
     <div id="touch-controls" class="touch-controls hidden">
-      <div class="touch-pad-left">
-        <button class="touch-btn dir-btn" data-action="left" aria-label="Esquerda">◀</button>
-        <button class="touch-btn dir-btn" data-action="right" aria-label="Direita">▶</button>
+      <div class="touch-pad-left touch-dpad">
+        <button class="touch-btn dir-btn dpad-up" data-action="up" aria-label="Subir e Escalar">▲<span>SUBIR</span></button>
+        <button class="touch-btn dir-btn dpad-left" data-action="left" aria-label="Esquerda">◀</button>
+        <button class="touch-btn dir-btn dpad-down" data-action="down" aria-label="Descer">▼<span>DESCER</span></button>
+        <button class="touch-btn dir-btn dpad-right" data-action="right" aria-label="Direita">▶</button>
       </div>
       <div class="touch-pad-right">
+        <button class="touch-btn webshot-touch-btn" id="touch-webshot" data-action="webShot" aria-label="Prender com Teia">🕸️<span>PRENDER</span></button>
+        <button class="touch-btn tendril-touch-btn" id="touch-tendril" data-action="tendrilStorm" aria-label="Tempestade de Tentáculos">🦑<span>TENTÁC.</span></button>
         <button class="touch-btn super-touch-btn" id="touch-super" data-action="super" aria-label="Super">🌪️<span>SUPER</span></button>
-        <button class="touch-btn swing-touch-btn" id="touch-grapple" data-action="grapple" aria-label="Balançar">🕸️<span>TEIA</span></button>
-        <button class="touch-btn whip-touch-btn" data-action="attack" aria-label="Chicote">💥<span>GOLPE</span></button>
+        <button class="touch-btn swing-touch-btn" id="touch-grapple" data-action="grapple" aria-label="Balançar com Teia">🕸️<span>BALANÇO</span></button>
+        <button class="touch-btn whip-touch-btn" id="touch-attack" data-action="attack" aria-label="Golpe">💥<span>GOLPE</span></button>
         <button class="touch-btn jump-touch-btn" data-action="jump" aria-label="Pular">⬆️<span>PULO</span></button>
       </div>
     </div>
   </div>
 
-  <script src="audio.js?v=19"></script>
-  <script src="levels.js?v=19"></script>
-  <script src="renderer.js?v=19"></script>
-  <script src="game.js?v=19"></script>
+  <script src="audio.js?v=20"></script>
+  <script src="levels.js?v=20"></script>
+  <script src="renderer.js?v=20"></script>
+  <script src="game.js?v=20"></script>
 </body>
 </html>
