@@ -120,7 +120,7 @@
       if (state.level) {
         // City Streetfront Buildings, Shops, Streetlamps & Hydrants behind the avenue!
         if (state.level.groundY) {
-          this._drawCityStreetBackdrop(ctx, state.level, camX, viewW, theme, t);
+          this._drawCityStreetBackdrop(ctx, state.level, camX, viewW, theme, t, state.destroyedBuildings);
         }
 
         // Billboards behind gameplay
@@ -234,6 +234,11 @@
           this._drawMegaExplosion(ctx, exp, t);
         }
 
+        // Giant Orbital Sky Laser Pillar falling from Heaven during BIG EXPLOSION!
+        if (state.bigExplosion && state.bigExplosion.time >= 1.45 && state.bigExplosion.time < 3.55) {
+          this._drawBigExplosionSkyLaser(ctx, state.bigExplosion, state, t);
+        }
+
         // Particles
         for (const pt of state.particles) {
           this._drawParticle(ctx, pt);
@@ -256,6 +261,11 @@
         grad.addColorStop(1, isLaser ? `rgba(0, 195, 255, ${pulse})` : `rgba(255, 210, 41, ${pulse})`);
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, W, H);
+      }
+
+      // CINEMATIC BIG EXPLOSION ANIME CUT-IN (Face Close-Up + Blinding Detonation Flash!)
+      if (state.bigExplosion) {
+        this._drawBigExplosionOverlay(ctx, state.bigExplosion, W, H, t);
       }
 
       ctx.restore();
@@ -468,7 +478,7 @@
       ctx.restore();
     }
 
-    _drawCityStreetBackdrop(ctx, level, camX, viewW, theme, t) {
+    _drawCityStreetBackdrop(ctx, level, camX, viewW, theme, t, destroyedBuildings = null) {
       const groundY = level.groundY || 580;
       const seedOff = level.citySeed || 0;
       const blockPitch = 520;
@@ -493,6 +503,12 @@
         const bw = 486;
         const bh = 440 + (h % 230);
         const by = groundY - bh;
+
+        // If blown up by BIG EXPLOSION -> Render Dramatic Shattered Smoking Skyscraper Ruins!
+        if (destroyedBuildings && destroyedBuildings.has(i)) {
+          this._drawDestroyedBuildingRuin(ctx, bx, bw, groundY, h, t);
+          continue;
+        }
 
         // Wide Monumental City Building Facade!
         ctx.fillStyle = colors[h % colors.length];
@@ -669,6 +685,335 @@
         }
       }
       ctx.restore();
+    }
+
+    _drawDestroyedBuildingRuin(ctx, bx, bw, groundY, h, t) {
+      ctx.save();
+      const baseH = 125 + (h % 55);
+
+      // Rising animated grey smoke clouds drifting out of the exploded skyscraper!
+      for (let s = 0; s < 5; s++) {
+        const phase = (t * 0.45 + s * 0.21 + (h % 7) * 0.1) % 1;
+        const sx = bx + 75 + s * 86 + Math.sin(t * 2 + s) * 18;
+        const sy = groundY - baseH + 10 - phase * 220;
+        const sr = 26 + phase * 42;
+        ctx.fillStyle = `rgba(38, 40, 56, ${(1 - phase) * 0.52})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Exposed bent dark steel rebar rods jutting up out of the broken concrete!
+      ctx.strokeStyle = '#1b1d2b';
+      ctx.lineWidth = 4;
+      for (let r = 0; r < 8; r++) {
+        const rx = bx + 35 + r * 60;
+        const ry = groundY - baseH + ((r * 29 + h) % 45);
+        ctx.beginPath();
+        ctx.moveTo(rx, ry + 20);
+        ctx.lineTo(rx + (r % 2 === 0 ? -14 : 16), ry - 36 - (r % 3) * 12);
+        ctx.stroke();
+      }
+
+      // Jagged Shattered Concrete Building Shell!
+      ctx.fillStyle = '#2c2b3c';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(bx, groundY);
+      ctx.lineTo(bx, groundY - baseH - 18);
+      ctx.lineTo(bx + 68, groundY - baseH + 22);
+      ctx.lineTo(bx + 132, groundY - baseH - 36);
+      ctx.lineTo(bx + 205, groundY - baseH + 34);
+      ctx.lineTo(bx + 278, groundY - baseH - 14);
+      ctx.lineTo(bx + 355, groundY - baseH + 28);
+      ctx.lineTo(bx + 422, groundY - baseH - 24);
+      ctx.lineTo(bx + bw, groundY - baseH + 14);
+      ctx.lineTo(bx + bw, groundY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Darkened scorch gradient & shattered windows
+      ctx.fillStyle = 'rgba(10, 10, 18, 0.55)';
+      for (let c = 0; c < 6; c++) {
+        const wx = bx + 36 + c * 74;
+        const wy = groundY - 82;
+        roundRect(ctx, wx, wy, 36, 38, 4);
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      }
+
+      // Deep blast crack lines across the ruined concrete
+      ctx.strokeStyle = '#11111a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(bx + 110, groundY - baseH + 10);
+      ctx.lineTo(bx + 135, groundY - 68);
+      ctx.lineTo(bx + 122, groundY - 22);
+      ctx.moveTo(bx + 340, groundY - baseH + 12);
+      ctx.lineTo(bx + 318, groundY - 64);
+      ctx.lineTo(bx + 345, groundY - 18);
+      ctx.stroke();
+
+      // Flickering Orange-Yellow Fire Embers burning inside the ruined skyscraper!
+      for (let f = 0; f < 4; f++) {
+        const fx = bx + 66 + f * 116;
+        const fy = groundY - baseH + 30 + (f % 2) * 18;
+        const flick = 1 + Math.sin(t * 28 + f * 2.3) * 0.25;
+        ctx.fillStyle = '#ff4d00';
+        ctx.beginPath();
+        ctx.arc(fx, fy, 20 * flick, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffd229';
+        ctx.beginPath();
+        ctx.arc(fx, fy + 2, 11 * flick, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Crumbled concrete rubble mounds along the sidewalk base!
+      ctx.fillStyle = '#484b61';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+      for (let m = 0; m < 6; m++) {
+        const mx = bx + 28 + m * 82;
+        const mr = 22 + ((h + m * 17) % 16);
+        ctx.beginPath();
+        ctx.arc(mx, groundY - 4, mr, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    _drawBigExplosionSkyLaser(ctx, bx, state, t) {
+      // =====================================================
+      // ☄️ GIANT ORBITAL SKY LASER FALLING FROM THE HEAVENS!
+      // =====================================================
+      const elapsed = bx.time - 1.45;
+      const dropProg = Math.min(1, elapsed / 0.65);
+      const fade = bx.time > 2.95 ? Math.max(0, (3.55 - bx.time) / 0.6) : 1;
+      const groundY = (state.level && state.level.groundY) || 580;
+      const topY = -820;
+      const tipY = topY + (groundY - topY) * dropProg;
+      const pulse = 1 + Math.sin(t * 52) * 0.12;
+      const x = bx.beamX;
+
+      ctx.save();
+      ctx.globalAlpha = fade;
+
+      // 1. Huge Blazing Sapphire-Crimson Outer Orbital Beam Column!
+      const outerW = 420 * pulse;
+      const gradOuter = ctx.createLinearGradient(x - outerW / 2, 0, x + outerW / 2, 0);
+      gradOuter.addColorStop(0, 'rgba(0, 120, 255, 0)');
+      gradOuter.addColorStop(0.22, 'rgba(0, 170, 255, 0.55)');
+      gradOuter.addColorStop(0.5, 'rgba(255, 255, 255, 0.95)');
+      gradOuter.addColorStop(0.78, 'rgba(255, 50, 130, 0.55)');
+      gradOuter.addColorStop(1, 'rgba(255, 40, 80, 0)');
+      ctx.fillStyle = gradOuter;
+      ctx.fillRect(x - outerW / 2, topY, outerW, tipY - topY);
+
+      // 2. Electric Cyan-Gold Mid Beam Pillar
+      const midW = 215 * pulse;
+      ctx.fillStyle = 'rgba(0, 220, 255, 0.85)';
+      ctx.fillRect(x - midW / 2, topY, midW, tipY - topY);
+
+      // 3. Pure Blinding White-Hot Orbital Core
+      const coreW = 105 * pulse;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - coreW / 2, topY, coreW, tipY - topY);
+
+      // 4. Descending Anime Energy Shockwave Rings racing down from Heaven!
+      const ringGap = 150;
+      const scroll = (t * 1400) % ringGap;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 7;
+      for (let ry = topY + scroll; ry < tipY; ry += ringGap) {
+        ctx.beginPath();
+        ctx.ellipse(x, ry, 175 * pulse, 28, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 5. Blazing Impact Dome on the City Avenue!
+      if (dropProg >= 0.85) {
+        const domeR = 260 + Math.sin(t * 36) * 35;
+        const dg = ctx.createRadialGradient(x, groundY, 20, x, groundY, domeR);
+        dg.addColorStop(0, '#ffffff');
+        dg.addColorStop(0.35, '#7ee8ff');
+        dg.addColorStop(0.68, 'rgba(255, 110, 30, 0.8)');
+        dg.addColorStop(1, 'rgba(255, 30, 60, 0)');
+        ctx.fillStyle = dg;
+        ctx.beginPath();
+        ctx.arc(x, groundY, domeR, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    _drawBigExplosionOverlay(ctx, bx, W, H, t) {
+      // =====================================================
+      // 🎬 ANIME FREEZE-FRAME FACE CLOSE-UP: "BIG EXPLOSION!!"
+      // =====================================================
+      if (bx.time < 1.48) {
+        const prog = bx.time / 1.48;
+        const slideIn = Math.min(1, bx.time / 0.18);
+        const slideOut = bx.time > 1.24 ? Math.max(0, (1.48 - bx.time) / 0.24) : 1;
+        const easeIn = 1 - Math.pow(1 - slideIn, 3);
+        const bandScaleY = easeIn * slideOut;
+
+        ctx.save();
+        // Dramatic Time-Freeze Dark Vignette over the frozen city!
+        ctx.fillStyle = `rgba(8, 6, 22, ${0.72 * slideOut})`;
+        ctx.fillRect(0, 0, W, H);
+
+        // Diagonal Comic Cut-In Panel slashing right across the screen!
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.rotate(-0.07);
+        ctx.scale(1, Math.max(0.01, bandScaleY));
+
+        const bandH = 350;
+        const bandW = W + 240;
+
+        // Bold crimson-gold glowing outer border
+        ctx.fillStyle = '#ffd229';
+        ctx.fillRect(-bandW / 2, -bandH / 2 - 14, bandW, bandH + 28);
+        ctx.fillStyle = INK;
+        ctx.fillRect(-bandW / 2, -bandH / 2 - 7, bandW, bandH + 14);
+
+        // Clip inside the diagonal hyper-combo band
+        ctx.beginPath();
+        ctx.rect(-bandW / 2, -bandH / 2, bandW, bandH);
+        ctx.clip();
+
+        // Deep fiery crimson-to-electric-blue dramatic anime backdrop
+        const bg = ctx.createLinearGradient(-bandW / 2, 0, bandW / 2, 0);
+        bg.addColorStop(0, '#420312');
+        bg.addColorStop(0.45, '#b80c24');
+        bg.addColorStop(0.75, '#190b3b');
+        bg.addColorStop(1, '#0055aa');
+        ctx.fillStyle = bg;
+        ctx.fillRect(-bandW / 2, -bandH / 2, bandW, bandH);
+
+        // High-speed flashing anime speed lines racing horizontally!
+        for (let k = 0; k < 28; k++) {
+          const ly = -bandH / 2 + ((k * 37 + Math.floor(t * 240)) % bandH);
+          const lx = -bandW / 2 + ((k * 211 + t * 2400) % bandW);
+          ctx.fillStyle = k % 3 === 0 ? 'rgba(126, 232, 255, 0.55)' : (k % 3 === 1 ? 'rgba(255, 210, 41, 0.55)' : 'rgba(255, 255, 255, 0.45)');
+          ctx.fillRect(lx, ly, 160 + (k % 4) * 65, 3 + (k % 3) * 2.5);
+        }
+
+        // HUGE ZOOMED-IN DRAMATIC CLOSE-UP ON LEGO CARNAGE MECHA'S FACE!
+        const img = this.sprites && this.sprites.carnageMecha;
+        const shakeX = Math.sin(t * 68) * 5;
+        const shakeY = Math.cos(t * 58) * 4;
+        if (img && img.complete && img.naturalWidth > 0) {
+          const iw = img.naturalWidth;
+          const ih = img.naturalHeight;
+          // Crop tight around his LEGO Carnage minifigure head, horns, shoulder blades & chest core!
+          const sx = iw * 0.16;
+          const sy = ih * 0.18;
+          const sw = iw * 0.68;
+          const sh = ih * 0.44;
+          const destW = 540;
+          const destH = 350;
+          const dx = -W * 0.44 + (1 - easeIn) * -180 + shakeX;
+          const dy = -destH * 0.5 + 10 + shakeY;
+
+          // Glowing electric-cyan aura behind his close-up face
+          const faceGlow = ctx.createRadialGradient(dx + destW * 0.48, dy + destH * 0.42, 20, dx + destW * 0.48, dy + destH * 0.42, 220);
+          faceGlow.addColorStop(0, 'rgba(33, 212, 253, 0.72)');
+          faceGlow.addColorStop(0.6, 'rgba(255, 42, 75, 0.45)');
+          faceGlow.addColorStop(1, 'rgba(255, 42, 75, 0)');
+          ctx.fillStyle = faceGlow;
+          ctx.beginPath();
+          ctx.arc(dx + destW * 0.48, dy + destH * 0.42, 220, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, sx, sy, sw, sh, dx, dy, destW, destH);
+
+          // Blazing Anime White-Cyan Eye Gleam Flare shooting across his Carnage eyes!
+          const eyeX = dx + destW * 0.46;
+          const eyeY = dy + destH * 0.36;
+          const flareW = 140 + Math.sin(t * 40) * 35;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.ellipse(eyeX, eyeY, flareW, 5, -0.08, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#7ee8ff';
+          ctx.beginPath();
+          ctx.ellipse(eyeX, eyeY, 10, 42, -0.08, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // COLOSSAL EXPLOSIVE ANIME CALLOUT: "BIG EXPLOSION!!"
+        const textX = W * 0.14 + (1 - easeIn) * 260 + shakeX * 0.6;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // Top tag pill
+        ctx.fillStyle = '#00c6ff';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 4;
+        roundRect(ctx, textX - 185, -135, 370, 38, 19);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = '900 20px "Trebuchet MS", sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 4;
+        ctx.strokeText('⚡ SUPER MÁXIMO 2× ⚡', textX, -116);
+        ctx.fillText('⚡ SUPER MÁXIMO 2× ⚡', textX, -116);
+
+        // Colossal 2-Line Slanted Title: "BIG" / "EXPLOSION!!"
+        const titleScale = 1 + Math.sin(prog * Math.PI) * 0.08;
+        ctx.save();
+        ctx.translate(textX, 18);
+        ctx.scale(titleScale, titleScale);
+
+        const textGrad = ctx.createLinearGradient(0, -90, 0, 95);
+        textGrad.addColorStop(0, '#ffffff');
+        textGrad.addColorStop(0.35, '#ffd229');
+        textGrad.addColorStop(0.75, '#ff5500');
+        textGrad.addColorStop(1, '#ff1e38');
+
+        ctx.font = '900 94px "Trebuchet MS", Impact, sans-serif';
+        ctx.lineWidth = 14;
+        ctx.strokeStyle = '#00d0ff';
+        ctx.strokeText('BIG', 0, -44);
+        ctx.strokeText('EXPLOSION!!', 0, 48);
+
+        ctx.lineWidth = 10;
+        ctx.strokeStyle = INK;
+        ctx.strokeText('BIG', 0, -44);
+        ctx.strokeText('EXPLOSION!!', 0, 48);
+
+        ctx.fillStyle = textGrad;
+        ctx.fillText('BIG', 0, -44);
+        ctx.fillText('EXPLOSION!!', 0, 48);
+        ctx.restore();
+
+        ctx.restore();
+        ctx.restore();
+      }
+
+      // Blinding Detonation White-Gold Screen Flash right as the Sky Laser Explodes Everything!
+      if (bx.time >= 2.16 && bx.time < 3.05) {
+        const fp = (bx.time - 2.16) / 0.89;
+        const alpha = Math.max(0, (1 - fp) * (fp < 0.15 ? 0.95 : 0.82));
+        ctx.save();
+        ctx.fillStyle = fp < 0.25 ? `rgba(255, 255, 255, ${alpha})` : `rgba(255, 210, 120, ${alpha * 0.7})`;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
     }
 
     _drawPlatform(ctx, p, theme, camX = 0, viewW = 1280) {

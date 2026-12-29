@@ -361,6 +361,59 @@
       this._playNoise(1.3, 0.16, 1600, 0.24);
     }
 
+    superDoubleReady() {
+      this.init();
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        this._playTone({
+          type: 'triangle',
+          freqStart: f,
+          freqEnd: f * 1.06,
+          duration: 0.16,
+          volume: 0.13,
+          delay: i * 0.045
+        });
+      });
+    }
+
+    bigExplosionCutin() {
+      this.init();
+      // Dramatic anime time-freeze bass drop + rising orbital charge whine!
+      this._playTone({ type: 'sine', freqStart: 180, freqEnd: 32, duration: 0.55, volume: 0.26 });
+      this._playNoise(0.22, 0.18, 2200, 0.0);
+      [220, 330, 440, 660, 880, 1320].forEach((f, i) => {
+        this._playTone({
+          type: 'sawtooth',
+          freqStart: f,
+          freqEnd: f * 1.25,
+          duration: 0.28,
+          volume: 0.1,
+          delay: 0.18 + i * 0.14
+        });
+      });
+    }
+
+    orbitalLaserDrop() {
+      this.init();
+      // Massive heaven-piercing sky laser pillar impact + roaring energy surge!
+      this._playTone({ type: 'sawtooth', freqStart: 920, freqEnd: 72, duration: 0.9, volume: 0.22 });
+      this._playTone({ type: 'sine', freqStart: 120, freqEnd: 28, duration: 1.1, volume: 0.28 });
+      this._playNoise(1.15, 0.24, 900, 0.0);
+      this._playNoise(0.95, 0.2, 240, 0.15);
+    }
+
+    bigExplosionBoom() {
+      this.init();
+      // Colossal skyscraper-shattering seismic explosion + crumbling rubble + victory chord!
+      this._playTone({ type: 'sine', freqStart: 110, freqEnd: 22, duration: 1.15, volume: 0.3 });
+      this._playTone({ type: 'sawtooth', freqStart: 85, freqEnd: 20, duration: 0.95, volume: 0.2, delay: 0.05 });
+      this._playNoise(0.85, 0.26, 160, 0.0);
+      this._playNoise(0.75, 0.22, 420, 0.18);
+      this._playNoise(0.65, 0.18, 920, 0.34);
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        this._playTone({ type: 'triangle', freqStart: f, freqEnd: f * 1.03, duration: 0.28, volume: 0.14, delay: 0.55 + i * 0.07 });
+      });
+    }
+
     victory() {
       this.init();
       const melody = [523.25, 659.25, 783.99, 659.25, 1046.5];

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Carnage: Aventura na Cidade!</title>
-  <link rel="stylesheet" href="style.css?v=24" />
+  <link rel="stylesheet" href="style.css?v=25" />
 </head>
 <body>
   <div id="game-shell">
@@ -14,12 +14,14 @@
     <!-- In-Game HUD -->
     <div id="hud" class="hidden">
       <div class="hud-left">
-        <div class="comic-pill super-box" aria-label="Super Poder">
+        <div class="comic-pill super-box" id="hud-super-box" aria-label="Super Poder">
           <span class="pill-label">SUPER</span>
+          <span id="hud-super-tier" class="super-tier-badge hidden">1×</span>
           <div class="super-track">
             <div id="hud-super-fill" class="super-fill"></div>
+            <div id="hud-super-fill2" class="super-fill2"></div>
           </div>
-          <span id="hud-super-hint" class="super-ready-badge hidden">PRONTO! [Num Enter]</span>
+          <button id="hud-super-hint" class="super-ready-badge hidden" title="Ativar Especial (Num Enter)">PRONTO! [Num Enter]</button>
         </div>
         <button id="btn-carnage-mecha" class="comic-pill mecha-toggle-btn" title="Trocar entre Carnage e Carnage Mecha (Tecla M)" aria-label="Trocar para Carnage Mecha">
           🤖 CARNAGE MECHA <kbd>M</kbd>
@@ -379,9 +381,9 @@
     </div>
   </div>
 
-  <script src="audio.js?v=24"></script>
-  <script src="levels.js?v=24"></script>
-  <script src="renderer.js?v=24"></script>
-  <script src="game.js?v=24"></script>
+  <script src="audio.js?v=25"></script>
+  <script src="levels.js?v=25"></script>
+  <script src="renderer.js?v=25"></script>
+  <script src="game.js?v=25"></script>
 </body>
 </html>

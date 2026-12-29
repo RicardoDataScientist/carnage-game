@@ -28,6 +28,8 @@
         hud: document.getElementById('hud'),
         hearts: document.getElementById('hud-hearts'),
         superFill: document.getElementById('hud-super-fill'),
+        superFill2: document.getElementById('hud-super-fill2'),
+        superTier: document.getElementById('hud-super-tier'),
         superHint: document.getElementById('hud-super-hint'),
         giantBox: document.getElementById('hud-giant-box'),
         giantIcon: document.getElementById('hud-giant-icon'),
@@ -127,6 +129,8 @@
         projectiles: [],
         particles: [],
         explosions: [],
+        destroyedBuildings: new Set(),
+        bigExplosion: null,
         popups: [],
         nearestGrapple: null,
         score: 0,
@@ -293,6 +297,12 @@
         this.ui.btnCarnageMecha.addEventListener('click', (e) => {
           e.currentTarget.blur();
           this.toggleCarnageMecha();
+        });
+      }
+      if (this.ui.superHint) {
+        this.ui.superHint.addEventListener('click', (e) => {
+          e.currentTarget.blur();
+          if (this.mode === 'playing') this.superBuffer = 0.25;
         });
       }
     }
@@ -831,6 +841,7 @@
           invulnTimer: 0,
           superEnergy: 0,
           superTimer: 0,
+          wasSuper2x: false,
           giantTimer: 0,
           giantStage: 0,
           giantScale: 1,
@@ -874,6 +885,8 @@
         projectiles: [],
         particles: [],
         explosions: [],
+        destroyedBuildings: new Set(),
+        bigExplosion: null,
         popups: [],
         nearestGrapple: null,
         score: 0,
@@ -1047,6 +1060,14 @@
     _update(dt) {
       const st = this.state;
       st.time += dt;
+
+      // CINEMATIC BIG EXPLOSION CUTSCENE: Freezes the entire world during close-up & sky laser!
+      if (st.bigExplosion) {
+        this._updateBigExplosionCinematic(dt);
+        this._updateHUD();
+        this.prevKeys = { ...this.keys };
+        return;
+      }
 
       if (st.shakeTime > 0) st.shakeTime = Math.max(0, st.shakeTime - dt);
       if (this.toastTimer > 0) {
@@ -1245,14 +1266,31 @@
         }
       }
 
+      // Notify with hype chime the instant Double-SUPER (2x = 200%) unlocks BIG EXPLOSION!
+      if (p.superEnergy >= 200 && !p.wasSuper2x) {
+        p.wasSuper2x = true;
+        if (typeof this.sound.superDoubleReady === 'function') this.sound.superDoubleReady();
+        else this.sound.star();
+        this._spawnPopup(p.x + p.w / 2, p.y - (p.inCarnageMecha ? 340 : 48), 'SUPER x2!! ☄️', '#7ee8ff', '#ff1e6b', 48);
+        this.showToast('☄️ SUPER x2 CHEIO! APERTE [Num Enter] PARA O BIG EXPLOSION!!', 3.2);
+      } else if (p.superEnergy < 200) {
+        p.wasSuper2x = false;
+      }
+
       // Smoothly return squash/stretch to (1, 1)
       p.scaleX += (1 - p.scaleX) * Math.min(1, dt * 14);
       p.scaleY += (1 - p.scaleY) * Math.min(1, dt * 14);
 
-      // Super Power Activation: 4-Blue-Laser KAMEHAMEHA in Carnage Mecha, else Super Furacão!
+      // Super Power Activation:
+      // - 200% (SUPER x2): CINEMATIC BIG EXPLOSION! (Freezes world + Face Close-up + Sky Laser + Explodes Skyscrapers!)
+      // - 100..199% (SUPER 1x): 4-Blue-Laser KAMEHAMEHA in Carnage Mecha, else Super Furacão!
       if ((this._justPressed('superPower') || this.superBuffer > 0) && p.superEnergy >= 100 && p.superTimer <= 0) {
         this.superBuffer = 0;
-        if (p.inCarnageMecha) {
+        if (p.superEnergy >= 200) {
+          this._startBigExplosion();
+          return;
+        } else if (p.inCarnageMecha) {
+          p.superEnergy = 100;
           p.mechaLaserTimer = 3.4;
           p.mechaLaserTickCd = 0;
           p.superTimer = 3.4;
@@ -1265,6 +1303,7 @@
           this._spawnBurst(p.x + p.w / 2, p.y - 220, 18, '#ffffff', 'circle');
           this.showToast('⚡ KAMEHAMEHA! 4 LASERS AZUIS DOS TENTÁCULOS DO CARNAGE MECHA!', 3.2);
         } else {
+          p.superEnergy = 100;
           p.superTimer = 4.8;
           p.invulnTimer = 5.0;
           this.sound.superActivate();
@@ -1376,9 +1415,12 @@
       const maxSpd = p.superTimer > 0 ? MOVE_SPEED * 1.18 : MOVE_SPEED;
       const groundY = lv.groundY || 580;
 
-      // Check if Carnage is in front of a climbable NYC building facade!
-      const bldg = typeof CG.getBuildingAtX === 'function'
+      // Check if Carnage is in front of an intact climbable NYC building facade!
+      const rawBldg = typeof CG.getBuildingAtX === 'function'
         ? CG.getBuildingAtX(lv, p.x + p.w / 2)
+        : null;
+      const bldg = (rawBldg && !(st.destroyedBuildings && st.destroyedBuildings.has(rawBldg.index)))
+        ? rawBldg
         : null;
 
       // Latch onto building wall like Spider-Man:
@@ -1437,8 +1479,11 @@
         }
 
         // Check building bounds while climbing
-        const curBldg = typeof CG.getBuildingAtX === 'function'
+        const rawCurBldg = typeof CG.getBuildingAtX === 'function'
           ? CG.getBuildingAtX(lv, p.x + p.w / 2)
+          : null;
+        const curBldg = (rawCurBldg && !(st.destroyedBuildings && st.destroyedBuildings.has(rawCurBldg.index)))
+          ? rawCurBldg
           : null;
 
         if (!curBldg) {
@@ -1741,6 +1786,7 @@
         if (bLeft) candidates.push(bLeft);
         if (bRight && (!bLeft || bRight.index !== bLeft.index)) candidates.push(bRight);
         for (const roofBldg of candidates) {
+          if (st.destroyedBuildings && st.destroyedBuildings.has(roofBldg.index)) continue;
           if (prevBottom <= roofBldg.topY + 18 && p.y + p.h >= roofBldg.topY) {
             p.y = roofBldg.topY - p.h;
             if (!wasOnGround && p.vy > 280) {
@@ -1789,7 +1835,7 @@
         if (dist < 42) {
           orb.collected = true;
           st.score += 10;
-          if (!isSuper) p.superEnergy = Math.min(100, p.superEnergy + 6);
+          if (!isSuper) p.superEnergy = Math.min(200, p.superEnergy + 6);
           this.sound.orb();
           this._spawnBurst(orb.x, orb.y, 5, '#ff2a44', 'circle');
         }
@@ -1803,7 +1849,7 @@
         if (Math.hypot(pcx - ht.x, pcy - ht.y) < pickupReach) {
           ht.collected = true;
           st.score += 100;
-          if (!isSuper) p.superEnergy = Math.min(100, p.superEnergy + 30);
+          if (!isSuper) p.superEnergy = Math.min(200, p.superEnergy + 30);
           this._spawnPopup(ht.x, ht.y - 20, '+SUPER!', '#ffffff', '#ff3864', 34);
           this.sound.heal();
           this._spawnBurst(ht.x, ht.y, 12, '#ff3864', 'star');
@@ -1822,7 +1868,7 @@
           sb.collected = true;
           st.score += 120;
           if (p.inMechaTrex || p.inCarnageMecha) {
-            if (!isSuper) p.superEnergy = Math.min(100, p.superEnergy + 35);
+            if (!isSuper) p.superEnergy = Math.min(200, p.superEnergy + 35);
             this.sound.star();
             this._spawnPopup(sb.x, sb.y - 38, '🍓 +SUPER!', '#ffd229', '#e6192e', 44);
             this._spawnBurst(sb.x, sb.y, 18, '#ff1f42', 'star');
@@ -1834,7 +1880,7 @@
           p.giantTimer = 10.0;
           p.scaleX = 1.24;
           p.scaleY = 1.24;
-          if (!isSuper) p.superEnergy = Math.min(100, p.superEnergy + 20);
+          if (!isSuper) p.superEnergy = Math.min(200, p.superEnergy + 20);
           if (typeof this.sound.giantPowerUp === 'function') this.sound.giantPowerUp();
           else this.sound.star();
           this._addShake(5 + nextStage * 2.5, 0.24 + nextStage * 0.04);
@@ -1872,7 +1918,7 @@
           star.collected = true;
           st.starsCollected++;
           st.score += 150;
-          if (!isSuper) p.superEnergy = Math.min(100, p.superEnergy + 18);
+          if (!isSuper) p.superEnergy = Math.min(200, p.superEnergy + 18);
           this.sound.star();
           this._spawnPopup(star.x, star.y - 24, 'ESTRELA!', '#12121a', '#ffd229', 38);
           this._spawnBurst(star.x, star.y, 16, '#ffd229', 'star');
@@ -1897,7 +1943,7 @@
           cr.broken = true;
           if (hitByStomp) p.vy = -520;
           st.score += 40;
-          if (!isSuper) p.superEnergy = Math.min(100, p.superEnergy + 10);
+          if (!isSuper) p.superEnergy = Math.min(200, p.superEnergy + 10);
           this.sound.crateBreak();
           this._addShake(4, 0.14);
           this._spawnPopup(cr.x + cr.w / 2, cr.y - 12, 'CRASH!', '#ffffff', '#ff7b1c', 32);
@@ -2404,7 +2450,7 @@
         en.webHitAnim = 0.32;
         en.webDecayTimer = 14.0;
         st.score += 50;
-        if (p.superTimer <= 0) p.superEnergy = Math.min(100, p.superEnergy + 6);
+        if (p.superTimer <= 0) p.superEnergy = Math.min(200, p.superEnergy + 6);
 
         const stageLabels = [
           '',
@@ -2445,7 +2491,7 @@
       en.webHitAnim = 0.28;
       en.charge = 0;
       st.score += 30;
-      if (p.superTimer <= 0) p.superEnergy = Math.min(100, p.superEnergy + 5);
+      if (p.superTimer <= 0) p.superEnergy = Math.min(200, p.superEnergy + 5);
       if (typeof this.sound.webTrap === 'function') this.sound.webTrap();
       else this.sound.grapple();
       this._spawnPopup(en.x + en.w / 2, en.y - 18, 'PRESO! 🕸️', '#ffffff', '#e6192e', 34);
@@ -2480,7 +2526,7 @@
       en.hitFlash = 0.22;
       en.hitCooldown = isG ? 0.16 : 0.24;
       st.score += isG ? 25 : 20;
-      if (p.superTimer <= 0) p.superEnergy = Math.min(100, p.superEnergy + (isG ? 4 : 6));
+      if (p.superTimer <= 0) p.superEnergy = Math.min(200, p.superEnergy + (isG ? 4 : 6));
       this.sound.bossHit();
       this._addShake(5, 0.14);
       const word = customWord || `${en.hp}/${en.maxHp}`;
@@ -2498,7 +2544,7 @@
       en.dead = true;
       st.defeatedCount++;
       st.score += isTrex ? 1500 : 50;
-      if (p.superTimer <= 0) p.superEnergy = Math.min(100, p.superEnergy + (isTrex ? 50 : 10));
+      if (p.superTimer <= 0) p.superEnergy = Math.min(200, p.superEnergy + (isTrex ? 50 : 10));
       if (isTrex) {
         this.sound.victory();
         this._addShake(14, 0.45);
@@ -2554,7 +2600,7 @@
       en.dead = true;
       st.defeatedCount++;
       st.score += 1500;
-      if (p.superTimer <= 0) p.superEnergy = Math.min(100, p.superEnergy + 50);
+      if (p.superTimer <= 0) p.superEnergy = Math.min(200, p.superEnergy + 50);
 
       const cx = en.x + en.w / 2;
       const cy = en.y + en.h * 0.48;
@@ -2984,7 +3030,7 @@
         return;
       }
       st.score += 25;
-      if (p.superTimer <= 0) p.superEnergy = Math.min(100, p.superEnergy + 4);
+      if (p.superTimer <= 0) p.superEnergy = Math.min(200, p.superEnergy + 4);
       if (typeof this.sound.carHit === 'function') this.sound.carHit();
       else this.sound.crateBreak();
       this._addShake(4, 0.12);
@@ -3002,7 +3048,7 @@
       const isTruck = v.type === 'truck';
       v.destroyed = true;
       st.score += isTruck ? 350 : 200;
-      if (p.superTimer <= 0) p.superEnergy = Math.min(100, p.superEnergy + (isTruck ? 28 : 18));
+      if (p.superTimer <= 0) p.superEnergy = Math.min(200, p.superEnergy + (isTruck ? 28 : 18));
 
       const cx = v.x + v.w / 2;
       const cy = v.y + v.h * 0.5;
@@ -3139,6 +3185,186 @@
           }
         }
       }
+    }
+
+    _startBigExplosion() {
+      const st = this.state;
+      const p = st.player;
+      p.superEnergy = 0;
+      p.superTimer = 0;
+      p.mechaLaserTimer = 0;
+      p.wasSuper2x = false;
+      p.invulnTimer = 5.5;
+      p.attackTimer = 0;
+      p.tendrilTimer = 0;
+      p.webShotTimer = 0;
+
+      // Freeze everything and launch the 4.55s Anime Cinematic BIG EXPLOSION!
+      st.bigExplosion = {
+        time: 0,
+        duration: 4.55,
+        phase: 'cutin',
+        laserDropped: false,
+        detonated: false,
+        beamX: p.x + p.w / 2 + p.facing * 260
+      };
+
+      if (typeof this.sound.bigExplosionCutin === 'function') this.sound.bigExplosionCutin();
+      else this.sound.superActivate();
+      this._addShake(10, 0.4);
+      this.showToast('⚡ BIG EXPLOSION!! PREPARAR PARA O IMPACTO!!', 2.2);
+    }
+
+    _updateBigExplosionCinematic(dt) {
+      const st = this.state;
+      const bx = st.bigExplosion;
+      if (!bx) return;
+
+      bx.time += dt;
+      if (st.shakeTime > 0) st.shakeTime = Math.max(0, st.shakeTime - dt);
+      if (this.toastTimer > 0) {
+        this.toastTimer -= dt;
+        if (this.toastTimer <= 0) this.ui.toast.classList.add('hidden');
+      }
+
+      // ACT 2 (1.45s): Pull camera wide so the ENTIRE skyline is visible as the Giant Sky Laser plunges down!
+      if (bx.time >= 1.45) {
+        if (!bx.laserDropped) {
+          bx.laserDropped = true;
+          bx.phase = 'laser';
+          if (typeof this.sound.orbitalLaserDrop === 'function') this.sound.orbitalLaserDrop();
+          this._addShake(20, 0.9);
+        }
+        // Smoothly pull camera wide across the avenue & skyscrapers
+        const targetZoom = 0.78;
+        st.camera.zoom += (targetZoom - st.camera.zoom) * Math.min(1, dt * 6.5);
+        const viewW = this.canvas.width / st.camera.zoom;
+        const viewH = this.canvas.height / st.camera.zoom;
+        const targetX = Math.max(0, bx.beamX - viewW * 0.5);
+        const targetY = Math.min(678 - viewH, 580 - viewH * 0.86);
+        st.camera.x += (targetX - st.camera.x) * Math.min(1, dt * 7);
+        st.camera.y += (targetY - st.camera.y) * Math.min(1, dt * 7);
+      }
+
+      // ACT 3 (2.18s): DETONATE EVERYTHING — MONSTERS, CARS, TRUCKS, AND ALL SKYSCRAPERS BEHIND!
+      if (bx.time >= 2.18 && !bx.detonated) {
+        bx.detonated = true;
+        bx.phase = 'boom';
+        this._detonateBigExplosion();
+      }
+
+      // Keep explosions, flying skyscraper rubble & comic popups animating during Act 3!
+      if (bx.detonated) {
+        this._updateFX(dt);
+      }
+
+      // ACT 4 (4.55s): End cinematic and resume action in the smoking ruins!
+      if (bx.time >= bx.duration) {
+        st.bigExplosion = null;
+      }
+    }
+
+    _detonateBigExplosion() {
+      const st = this.state;
+      const p = st.player;
+      const lv = st.level;
+      const groundY = (lv && lv.groundY) || 580;
+      const zoom = st.camera.zoom || 0.78;
+      const viewW = this.canvas.width / zoom;
+      const leftX = st.camera.x - 160;
+      const rightX = st.camera.x + viewW + 160;
+
+      if (!st.destroyedBuildings) st.destroyedBuildings = new Set();
+      if (!st.explosions) st.explosions = [];
+
+      // 1. SHATTER & EXPLODE EVERY SKYSCRAPER VISIBLE BEHIND THE AVENUE!
+      const blockPitch = 520;
+      const firstB = Math.max(0, Math.floor(leftX / blockPitch));
+      const lastB = Math.floor(rightX / blockPitch);
+      for (let i = firstB; i <= lastB; i++) {
+        st.destroyedBuildings.add(i);
+        const bCenterX = i * blockPitch + 243;
+        // Massive staggered comic explosions ripping through each building from roof to street!
+        st.explosions.push({
+          x: bCenterX,
+          y: groundY - 260,
+          scale: 1.05,
+          life: 1.5,
+          maxLife: 1.5,
+          puffs: [
+            { ox: 0, oy: 0, r: 105, delay: 0.0, dur: 0.95 },
+            { ox: -135, oy: -95, r: 88, delay: 0.08, dur: 0.9 },
+            { ox: 135, oy: -85, r: 92, delay: 0.14, dur: 0.92 },
+            { ox: -95, oy: 110, r: 85, delay: 0.2, dur: 0.88 },
+            { ox: 110, oy: 120, r: 86, delay: 0.25, dur: 0.88 },
+            { ox: 0, oy: -165, r: 98, delay: 0.3, dur: 0.94 }
+          ]
+        });
+
+        // Shower concrete slabs, shattered glass, steel beams & fiery smoke out of the collapsing building!
+        const rubblePalette = ['#525870', '#2b2f42', '#ff5500', '#ffd229', '#9ee5ff', '#ff2a44'];
+        for (let k = 0; k < 28; k++) {
+          const ang = -Math.PI * (0.1 + Math.random() * 0.8);
+          const spd = 160 + Math.random() * 520;
+          this._spawnParticle(
+            bCenterX + (Math.random() - 0.5) * 380,
+            groundY - 90 - Math.random() * 340,
+            Math.cos(ang) * spd,
+            Math.sin(ang) * spd - 120,
+            rubblePalette[k % rubblePalette.length],
+            6.5 + Math.random() * 8,
+            0.95 + Math.random() * 0.8,
+            k % 3 === 0 ? 'confetti' : (k % 3 === 1 ? 'circle' : 'star')
+          );
+        }
+      }
+
+      // 2. Clear ALL hostile projectiles in the sky
+      st.projectiles = st.projectiles.filter((pr) => pr.friendly);
+
+      // 3. Smash ALL crates in view
+      for (const cr of st.crates) {
+        if (!cr.broken && cr.x + cr.w >= leftX && cr.x <= rightX) {
+          cr.broken = true;
+          st.score += 40;
+          st.orbs.push({ x: cr.x + cr.w / 2, y: cr.y + 8, collected: false });
+        }
+      }
+
+      // 4. Explode ALL cars & trucks in view!
+      for (const v of st.vehicles || []) {
+        if (!v.destroyed && v.x + v.w >= leftX && v.x <= rightX) {
+          this._explodeVehicle(v);
+        }
+      }
+
+      // 5. OBLITERATE EVERY ENEMY & COLOSSAL KAIJU IN VIEW (Even a full-HP Mecha T-Rex!)
+      for (const en of st.enemies) {
+        if (en.dead) continue;
+        if (en.x + en.w >= leftX && en.x <= rightX) {
+          if (this._isGiantMonster(en)) {
+            this._triggerEpicMechaExplosion(en);
+          } else {
+            this._defeatEnemy(en, '☄️ BIG EXPLOSION!');
+          }
+        }
+      }
+
+      // 6. Blast Stage 3 Spider-Man Boss heavily if active!
+      if (st.boss && st.bossActive && st.boss.state !== 'defeated') {
+        st.boss.invulnTimer = 0;
+        this._damageBoss(5, '☄️ BIG EXPLOSION!');
+      }
+
+      // 7. Grand Finale Audio, Colossal Quake & Bonus Score!
+      if (typeof this.sound.bigExplosionBoom === 'function') this.sound.bigExplosionBoom();
+      else if (typeof this.sound.megaExplosion === 'function') this.sound.megaExplosion();
+      this._addShake(26, 1.1);
+      st.score += 2500;
+      const beamX = st.bigExplosion ? st.bigExplosion.beamX : (p.x + p.w / 2);
+      this._spawnPopup(beamX, groundY - 260, '☄️ BIG EXPLOSION!!', '#ffffff', '#ff1e38', 74);
+      this._spawnPopup(beamX, groundY - 150, '+2500 PONTOS!', '#12121a', '#ffd229', 48);
+      this.showToast('☄️ BIG EXPLOSION!! TUDO E TODOS OS PRÉDIOS EXPLODIRAM! +2500!', 3.6);
     }
 
     _updateProjectiles(dt) {
@@ -3504,7 +3730,7 @@
       b.scaleY = 0.78;
       st.score += 75;
       if (st.player.superTimer <= 0) {
-        st.player.superEnergy = Math.min(100, st.player.superEnergy + 12);
+        st.player.superEnergy = Math.min(200, st.player.superEnergy + 12);
       }
 
       this.sound.bossHit();
@@ -3732,13 +3958,28 @@
       const p = st.player;
       if (!p) return;
 
-      // Super Bar
-      const pct = Math.max(0, Math.min(100, Math.round(p.superEnergy)));
-      this.ui.superFill.style.width = `${pct}%`;
-      const superReady = pct >= 100 && p.superTimer <= 0;
+      // 2-Tier Super Bar (0..100 = 1x SUPER, 100..200 = 2x BIG EXPLOSION!)
+      const rawEnergy = Math.max(0, Math.min(200, Math.round(p.superEnergy)));
+      const pct1 = Math.min(100, rawEnergy);
+      const pct2 = Math.max(0, rawEnergy - 100);
+      this.ui.superFill.style.width = `${pct1}%`;
+      if (this.ui.superFill2) {
+        this.ui.superFill2.style.width = `${pct2}%`;
+        this.ui.superFill2.classList.toggle('maxed', rawEnergy >= 200);
+      }
+      const superReady = rawEnergy >= 100 && p.superTimer <= 0 && !st.bigExplosion;
+      const super2xReady = rawEnergy >= 200 && p.superTimer <= 0 && !st.bigExplosion;
       this.ui.superFill.classList.toggle('ready', superReady || p.superTimer > 0);
+      if (this.ui.superTier) {
+        this.ui.superTier.classList.toggle('hidden', rawEnergy < 100);
+        this.ui.superTier.classList.toggle('tier2', rawEnergy >= 200);
+        this.ui.superTier.textContent = rawEnergy >= 200 ? '2× MAX!' : '1×';
+      }
       this.ui.superHint.classList.toggle('hidden', !superReady);
-      if (superReady) {
+      this.ui.superHint.classList.toggle('big-exp', super2xReady);
+      if (super2xReady) {
+        this.ui.superHint.textContent = '☄️ BIG EXPLOSION! [Num Enter]';
+      } else if (superReady) {
         this.ui.superHint.textContent = p.inCarnageMecha ? '⚡ KAMEHAMEHA! [Num Enter]' : 'PRONTO! [Num Enter]';
       }
 
@@ -3809,6 +4050,11 @@
       // Touch button contextual highlights & Carnage Mecha / Mecha T-Rex mode labels!
       this.ui.touchGrapple.classList.toggle('highlight', true);
       this.ui.touchSuper.classList.toggle('ready', superReady || p.superTimer > 0);
+      this.ui.touchSuper.classList.toggle('super-max', super2xReady);
+      const superTouchSpan = this.ui.touchSuper.querySelector('span');
+      if (superTouchSpan) {
+        superTouchSpan.textContent = super2xReady ? 'BIG EXP!' : (p.inCarnageMecha && superReady ? 'LASER!' : 'SUPER');
+      }
       if (uiModeChanged) {
         if (this.ui.touchWebshot) {
           this.ui.touchWebshot.style.opacity = p.inMechaTrex ? '0.35' : '';
