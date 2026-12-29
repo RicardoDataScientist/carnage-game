@@ -453,6 +453,34 @@
       this._playTone({ type: 'triangle', freqStart: 520, freqEnd: 310, duration: 0.38, volume: 0.12, delay: 0.28 });
     }
 
+    lavaSpit() {
+      this.init();
+      // Bubbling molten magma launch whoosh!
+      this._playNoise(0.18, 0.15, 480);
+      this._playTone({ type: 'sawtooth', freqStart: 140, freqEnd: 340, duration: 0.16, volume: 0.12 });
+      this._playTone({ type: 'sine', freqStart: 320, freqEnd: 150, duration: 0.14, volume: 0.11, delay: 0.08 });
+    }
+
+    lavaPartBreak() {
+      this.init();
+      // Colossal volcanic boulder cracking & tumbling off the Lava Kaiju!
+      this._playTone({ type: 'sine', freqStart: 135, freqEnd: 30, duration: 0.58, volume: 0.25 });
+      this._playTone({ type: 'sawtooth', freqStart: 185, freqEnd: 48, duration: 0.44, volume: 0.16, delay: 0.03 });
+      this._playNoise(0.45, 0.22, 220, 0.0);
+      this._playNoise(0.32, 0.18, 920, 0.1);
+      [392.0, 523.25, 659.25].forEach((f, i) => {
+        this._playTone({ type: 'triangle', freqStart: f, freqEnd: f * 1.05, duration: 0.18, volume: 0.12, delay: 0.18 + i * 0.055 });
+      });
+    }
+
+    volcanoRoar() {
+      this.init();
+      // Deep rumbling volcanic Kaiju roar!
+      this._playTone({ type: 'sawtooth', freqStart: 115, freqEnd: 46, duration: 0.46, volume: 0.18 });
+      this._playTone({ type: 'square', freqStart: 88, freqEnd: 40, duration: 0.42, volume: 0.12, delay: 0.04 });
+      this._playNoise(0.36, 0.16, 240, 0.02);
+    }
+
     victory() {
       this.init();
       const melody = [523.25, 659.25, 783.99, 659.25, 1046.5];

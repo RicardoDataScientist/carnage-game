@@ -201,6 +201,11 @@
           if (!en.dead) this._drawEnemy(ctx, en, t);
         }
 
+        // Falling Broken Kaiju Body Parts (5-part Lava Monster chunks!)
+        for (const fp of state.fallingParts || []) {
+          this._drawFallingPart(ctx, fp, t);
+        }
+
         // Projectiles
         for (const pr of state.projectiles) {
           this._drawProjectile(ctx, pr, t);
@@ -4640,17 +4645,577 @@
         }
 
         ctx.restore();
+      } else if (en.type === 'lava_minion') {
+        // =====================================================
+        // 🔥 MINION DE LAVA (Fiery Magma Imp spat out by the Lava Kaiju!)
+        // =====================================================
+        const isWebbed = (en.webTimer || 0) > 0;
+        const squish = isWebbed ? 0 : Math.sin(t * 14 + en.id) * 0.1;
+        const flameWave = Math.sin(t * 22 + en.id) * 5;
+        ctx.translate(cx, bottomY);
+
+        // Fiery glow puddle under feet (or comet trail if flying out of the Lava Kaiju's mouth!)
+        if (en.airborneSpawn) {
+          const tailAng = Math.atan2(-(en.vy || 0), -(en.vx || 1));
+          ctx.save();
+          ctx.translate(0, -32);
+          ctx.rotate(tailAng);
+          const tg = ctx.createRadialGradient(0, 0, 6, 18, 0, 56);
+          tg.addColorStop(0, 'rgba(255, 220, 70, 0.85)');
+          tg.addColorStop(0.55, 'rgba(255, 85, 0, 0.65)');
+          tg.addColorStop(1, 'rgba(255, 30, 0, 0)');
+          ctx.fillStyle = tg;
+          ctx.beginPath();
+          ctx.ellipse(22, 0, 48, 22, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          ctx.fillStyle = 'rgba(255, 80, 0, 0.42)';
+          ctx.beginPath();
+          ctx.ellipse(0, 2, 30, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.scale((en.dir || 1) * (1 + squish) * (flash ? 1.14 : 1), (1 - squish) * (flash ? 0.86 : 1));
+
+        // Animated Blazing Crown of Fire Flames on top of its head!
+        ctx.fillStyle = '#ff5a00';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-18, -50);
+        ctx.quadraticCurveTo(-24, -72, -10 + flameWave * 0.4, -84);
+        ctx.quadraticCurveTo(-3, -64, 2 + flameWave * 0.6, -90);
+        ctx.quadraticCurveTo(10, -66, 18 - flameWave * 0.4, -80);
+        ctx.quadraticCurveTo(22, -60, 18, -50);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner bright yellow fire crest
+        ctx.fillStyle = '#ffd229';
+        ctx.beginPath();
+        ctx.moveTo(-10, -52);
+        ctx.quadraticCurveTo(-5, -68, 2 + flameWave * 0.4, -76);
+        ctx.quadraticCurveTo(9, -64, 12, -52);
+        ctx.closePath();
+        ctx.fill();
+
+        // Stubby Hopping Basalt Magma Feet
+        const step = isWebbed ? 0 : Math.sin(t * 18 + en.id) * 6;
+        ctx.fillStyle = '#2d1e22';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.6;
+        roundRect(ctx, -18 - step * 0.5, -12, 14, 12, 5);
+        ctx.fill(); ctx.stroke();
+        roundRect(ctx, 5 + step * 0.5, -12, 14, 12, 5);
+        ctx.fill(); ctx.stroke();
+
+        // Fiery Molten Magma Imp Body with Dark Volcanic Crust Patches!
+        const mGrad = ctx.createRadialGradient(2, -34, 6, 0, -34, 34);
+        mGrad.addColorStop(0, flash ? '#ffffff' : '#ffe066');
+        mGrad.addColorStop(0.42, flash ? '#ffffff' : '#ff6200');
+        mGrad.addColorStop(0.82, flash ? '#ffffff' : '#b81018');
+        mGrad.addColorStop(1, '#3b1518');
+        ctx.fillStyle = mGrad;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(-26, -8);
+        ctx.bezierCurveTo(-32, -36, -24, -60, 0, -60);
+        ctx.bezierCurveTo(24, -60, 32, -36, 26, -8);
+        ctx.quadraticCurveTo(0, -2, -26, -8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Dark volcanic rock armor patches on sides
+        ctx.fillStyle = '#2d2026';
+        ctx.beginPath();
+        ctx.moveTo(-24, -36); ctx.lineTo(-14, -44); ctx.lineTo(-16, -22); ctx.lineTo(-26, -20); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(23, -34); ctx.lineTo(14, -28); ctx.lineTo(18, -14); ctx.lineTo(25, -18); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Little Clenched Lava Claws
+        ctx.fillStyle = '#ff5a00';
+        ctx.beginPath();
+        ctx.arc(22, -28 + step * 0.4, 7.5, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+
+        // Fierce Glowing Yellow-White Eyes + Jagged Fiery Grin!
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-7, -45); ctx.lineTo(3, -40); ctx.lineTo(-5, -36); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(19, -45); ctx.lineTo(9, -40); ctx.lineTo(17, -36); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = '#24090c';
+        ctx.beginPath();
+        ctx.moveTo(-5, -27);
+        ctx.lineTo(2, -22);
+        ctx.lineTo(8, -26);
+        ctx.lineTo(15, -22);
+        ctx.lineTo(19, -27);
+        ctx.quadraticCurveTo(7, -14, -5, -27);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (en.type === 'lava_kaiju') {
+        // =====================================================
+        // 🌋 MONSTRO DE LAVA KAIJU (500 HP • 5 PARTES DESTRUTÍVEIS A CADA 100 HITS + COSPE MINIONS!)
+        // =====================================================
+        const isWebLocked = (en.webLockTimer || 0) > 0;
+        const parts = typeof en.partsLeft === 'number' ? en.partsLeft : Math.max(1, Math.ceil((en.hp || 1) / 100));
+        const stomp = (en.charge > 0 || isWebLocked) ? 0 : Math.sin(t * 3.0 + en.id);
+        const bob = Math.abs(stomp) * 8;
+        const armSwing = isWebLocked ? 0 : Math.sin(t * 3.6 + en.id) * 18;
+        const jawOpen = isWebLocked ? 0 : (en.charge || 0) * 34;
+        const flipX = (en.dir || -1) === -1 ? 1 : -1;
+        const breakShake = (en.partBreakAnim || 0) > 0 ? (Math.random() - 0.5) * 18 : 0;
+
+        ctx.translate(cx, bottomY);
+
+        // Colossal dark shadow & glowing magma scorch ring on the avenue!
+        ctx.fillStyle = 'rgba(8, 8, 16, 0.56)';
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 215, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const lavaGlow = ctx.createRadialGradient(0, -230 - bob, 25, 0, -230 - bob, 285);
+        const glowBoost = 0.28 + (5 - parts) * 0.06 + (en.charge || 0) * 0.16;
+        lavaGlow.addColorStop(0, `rgba(255, 120, 20, ${Math.min(0.65, glowBoost)})`);
+        lavaGlow.addColorStop(0.6, 'rgba(220, 30, 15, 0.18)');
+        lavaGlow.addColorStop(1, 'rgba(255, 40, 0, 0)');
+        ctx.fillStyle = lavaGlow;
+        ctx.beginPath();
+        ctx.arc(0, -230 - bob, 285, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        const shakeX = breakShake || (flash ? (Math.random() - 0.5) * 12 : (isWebLocked ? Math.sin(t * 34) * 2.5 : 0));
+        ctx.translate(shakeX, -bob);
+        ctx.scale(flipX * (flash ? 1.03 : 1), flash ? 0.97 : 1);
+
+        const rockDark = flash ? '#fff0d6' : '#2a2228';
+        const rockMid = flash ? '#ffe2b0' : '#3d3038';
+        const magmaBright = '#ff6200';
+        const magmaCore = '#ffd229';
+
+        // Helper for glowing dripping lava wound when a body part has broken off!
+        const drawBrokenLavaStump = (sx, sy, rad) => {
+          const sg = ctx.createRadialGradient(sx, sy, 4, sx, sy, rad * 1.45);
+          sg.addColorStop(0, '#ffffff');
+          sg.addColorStop(0.35, '#ffd229');
+          sg.addColorStop(0.7, '#ff4d00');
+          sg.addColorStop(1, 'rgba(255, 40, 0, 0)');
+          ctx.fillStyle = sg;
+          ctx.beginPath();
+          ctx.arc(sx, sy, rad * 1.45, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ff5a00';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          for (let k = 0; k < 8; k++) {
+            const a = (Math.PI * 2 * k) / 8;
+            const rr = rad * (k % 2 === 0 ? 1.0 : 0.65);
+            if (k === 0) ctx.moveTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr);
+            else ctx.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Animated dripping magma drops!
+          for (let d = 0; d < 2; d++) {
+            const dropProg = ((t * 1.9 + d * 0.5) % 1);
+            const dy = sy + 14 + dropProg * 68;
+            const dx = sx + (d === 0 ? -12 : 12);
+            ctx.fillStyle = '#ffd229';
+            ctx.strokeStyle = '#ff3a00';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(dx, dy, 6, 10, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        };
+
+        // -------------------------------------------------------------
+        // PART 1 (parts >= 5): COLOSSAL REAR/LEFT MAGMA FIST ARM!
+        // Breaks off at 400 HP!
+        // -------------------------------------------------------------
+        if (parts >= 5) {
+          ctx.save();
+          ctx.translate(98, -262);
+          ctx.rotate(-0.18 + armSwing * 0.012);
+          // Rocky boulder shoulder & forearm
+          ctx.fillStyle = rockDark;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 6;
+          roundRect(ctx, -12, -26, 76, 148, 28);
+          ctx.fill(); ctx.stroke();
+          // Glowing magma crack veins running down the arm
+          ctx.strokeStyle = magmaBright;
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(12, -16); ctx.lineTo(28, 34); ctx.lineTo(14, 92);
+          ctx.stroke();
+          ctx.strokeStyle = magmaCore;
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+          // Giant Spiked Obsidian Fist
+          ctx.fillStyle = rockMid;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 6;
+          roundRect(ctx, -18, 96, 94, 78, 24);
+          ctx.fill(); ctx.stroke();
+          // Fiery molten knuckle spikes
+          ctx.fillStyle = magmaBright;
+          for (const kx of [-2, 24, 52]) {
+            ctx.beginPath();
+            ctx.moveTo(kx - 10, 170); ctx.lineTo(kx, 198); ctx.lineTo(kx + 10, 170); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+          }
+          ctx.restore();
+        } else {
+          // Broken Rear Shoulder Socket dripping molten lava!
+          drawBrokenLavaStump(98, -258, 34);
+        }
+
+        // -------------------------------------------------------------
+        // PART 3 (parts >= 3): TOWERING TWIN BACK VOLCANO SPIRES & MAGMA HORNS!
+        // Breaks off at 200 HP!
+        // -------------------------------------------------------------
+        if (parts >= 3) {
+          for (const [vx, vh, tilt] of [[-62, 118, -0.22], [68, 124, 0.24]]) {
+            ctx.save();
+            ctx.translate(vx, -328);
+            ctx.rotate(tilt);
+            // Jagged Obsidian Volcano Cone
+            ctx.fillStyle = rockDark;
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(-38, 14);
+            ctx.lineTo(-22, -vh);
+            ctx.lineTo(22, -vh);
+            ctx.lineTo(40, 14);
+            ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            // Glowing Lava Fissure inside volcano cone
+            ctx.strokeStyle = magmaBright;
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(0, 6); ctx.lineTo(-6, -vh * 0.5); ctx.lineTo(4, -vh + 6);
+            ctx.stroke();
+            // Erupting Flame Plume out of the crater tip!
+            const fl = 28 + Math.sin(t * 18 + vx) * 10;
+            ctx.fillStyle = '#ff5a00';
+            ctx.beginPath();
+            ctx.moveTo(-20, -vh);
+            ctx.quadraticCurveTo(0, -vh - fl * 1.45, 20, -vh);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#ffd229';
+            ctx.beginPath();
+            ctx.moveTo(-10, -vh);
+            ctx.quadraticCurveTo(0, -vh - fl * 0.9, 10, -vh);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          }
+        } else {
+          // Shattered smoking craters left behind after Part 3 fell off!
+          drawBrokenLavaStump(-56, -330, 22);
+          drawBrokenLavaStump(60, -330, 22);
+        }
+
+        // -------------------------------------------------------------
+        // HEAVY VOLCANIC STOMPING LEGS & CLAWED BASALT FEET (Always present!)
+        // -------------------------------------------------------------
+        const legOff = stomp * 12;
+        for (const [lx, lo] of [[-74, legOff], [68, -legOff]]) {
+          ctx.fillStyle = rockDark;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 6.5;
+          roundRect(ctx, lx - 44, -148 + lo * 0.4, 88, 136, 22);
+          ctx.fill(); ctx.stroke();
+
+          // Glowing Lava Knee Cracks
+          ctx.strokeStyle = magmaBright;
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.moveTo(lx - 26, -108 + lo * 0.4);
+          ctx.lineTo(lx + 4, -84 + lo * 0.4);
+          ctx.lineTo(lx + 26, -100 + lo * 0.4);
+          ctx.stroke();
+          ctx.strokeStyle = magmaCore;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          // Heavy Stomping Magma-Toed Foot
+          ctx.fillStyle = rockMid;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 6;
+          roundRect(ctx, lx - 56, -34, 112, 34, 14);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = magmaBright;
+          for (const tx of [-38, -14, 10]) {
+            ctx.beginPath();
+            ctx.moveTo(lx + tx - 8, -4); ctx.lineTo(lx + tx - 14, -22); ctx.lineTo(lx + tx + 4, -4); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+          }
+        }
+
+        // -------------------------------------------------------------
+        // INNER MOLTEN MAGMA CORE TORSO (Pulses furiously — FULLY EXPOSED when Part 4 breaks!)
+        // -------------------------------------------------------------
+        const corePulse = 1 + Math.sin(t * (parts <= 1 ? 14 : 6)) * (parts <= 1 ? 0.06 : 0.025);
+        ctx.save();
+        ctx.translate(0, -230);
+        ctx.scale(corePulse, corePulse);
+        const coreGrad = ctx.createRadialGradient(-10, -10, 14, 0, 0, 125);
+        coreGrad.addColorStop(0, '#ffffff');
+        coreGrad.addColorStop(0.28, '#fff275');
+        coreGrad.addColorStop(0.62, '#ff6200');
+        coreGrad.addColorStop(1, '#a80e14');
+        ctx.fillStyle = coreGrad;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(-98, 96);
+        ctx.lineTo(-116, -54);
+        ctx.lineTo(-78, -104);
+        ctx.lineTo(78, -104);
+        ctx.lineTo(116, -54);
+        ctx.lineTo(96, 96);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Exposed White-Hot Volcanic Heart Reactor once Part 4 Chest Armor breaks!
+        if (parts < 2) {
+          const heartR = 46 + Math.sin(t * 16) * 8;
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#ffd229';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.arc(-6, -12, heartR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          // Radiating energy stress lines from exposed core!
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 4;
+          for (let k = 0; k < 8; k++) {
+            const a = (Math.PI * 2 * k) / 8 + t * 2.2;
+            ctx.beginPath();
+            ctx.moveTo(-6 + Math.cos(a) * (heartR + 8), -12 + Math.sin(a) * (heartR + 8));
+            ctx.lineTo(-6 + Math.cos(a) * (heartR + 34), -12 + Math.sin(a) * (heartR + 34));
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+
+        // -------------------------------------------------------------
+        // PART 4 (parts >= 2): HEAVY OBSIDIAN ROCK CHEST & BELLY ARMOR PLATES!
+        // Breaks off at 100 HP, exposing the white-hot Volcanic Core!
+        // -------------------------------------------------------------
+        if (parts >= 2) {
+          ctx.fillStyle = rockDark;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 6.5;
+          // Left chest plate
+          ctx.beginPath();
+          ctx.moveTo(-114, -290);
+          ctx.lineTo(-14, -328);
+          ctx.lineTo(-8, -220);
+          ctx.lineTo(-104, -206);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          // Right chest plate
+          ctx.beginPath();
+          ctx.moveTo(112, -290);
+          ctx.lineTo(14, -328);
+          ctx.lineTo(8, -220);
+          ctx.lineTo(102, -206);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          // Lower rocky abdominal armor slab
+          ctx.fillStyle = rockMid;
+          ctx.beginPath();
+          ctx.moveTo(-98, -196);
+          ctx.lineTo(96, -196);
+          ctx.lineTo(86, -134);
+          ctx.lineTo(0, -122);
+          ctx.lineTo(-86, -134);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+
+          // Glowing Lava Fracture Cracks blazing right between the Obsidian Armor Plates!
+          ctx.strokeStyle = magmaCore;
+          ctx.lineWidth = parts === 2 ? 7 : 4.5;
+          ctx.beginPath();
+          ctx.moveTo(0, -326); ctx.lineTo(-4, -220); ctx.lineTo(0, -124);
+          ctx.moveTo(-104, -206); ctx.lineTo(0, -196); ctx.lineTo(102, -206);
+          ctx.stroke();
+        }
+
+        // -------------------------------------------------------------
+        // VOLCANIC TITAN HEAD & HINGED FURNACE JAW (Opens wide to Spit Lava Minions!)
+        // -------------------------------------------------------------
+        ctx.save();
+        ctx.translate(-16, -346);
+        // Upper Obsidian Cranium
+        ctx.fillStyle = rockDark;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(-78, 8);
+        ctx.lineTo(-84, -48);
+        ctx.lineTo(-34, -84);
+        ctx.lineTo(44, -80);
+        ctx.lineTo(74, -32);
+        ctx.lineTo(66, 22);
+        ctx.lineTo(-78, 8);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Swept Obsidian Head Horns (only present while Part 3 is intact!)
+        if (parts >= 3) {
+          ctx.fillStyle = '#1a1418';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 5.5;
+          ctx.beginPath();
+          ctx.moveTo(-22, -74); ctx.lineTo(-56, -124); ctx.lineTo(6, -78); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(22, -72); ctx.lineTo(64, -122); ctx.lineTo(52, -62); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        }
+
+        // Blazing Lava Cracks across Forehead
+        ctx.strokeStyle = magmaBright;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-28, -76); ctx.lineTo(-14, -46); ctx.lineTo(-36, -30);
+        ctx.moveTo(16, -72); ctx.lineTo(22, -38);
+        ctx.stroke();
+
+        // Menacing Blazing Volcanic Eyes!
+        const eyeCol = (en.charge || 0) > 0.3 ? '#ffffff' : '#ffd229';
+        ctx.fillStyle = eyeCol;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-66, -34); ctx.lineTo(-26, -24); ctx.lineTo(-56, -12); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-12, -24); ctx.lineTo(24, -34); ctx.lineTo(14, -12); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Glowing Molten Furnace Mouth Interior (Opens wide as en.charge rises!)
+        const mH = 22 + jawOpen;
+        const mGrad = ctx.createRadialGradient(-36, 16 + jawOpen * 0.35, 4, -36, 16 + jawOpen * 0.35, 58 + jawOpen);
+        mGrad.addColorStop(0, '#ffffff');
+        mGrad.addColorStop(0.45, '#ffd229');
+        mGrad.addColorStop(0.85, '#ff4d00');
+        mGrad.addColorStop(1, '#5e0808');
+        ctx.fillStyle = mGrad;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 5;
+        roundRect(ctx, -84, 2, 108, mH, 12);
+        ctx.fill(); ctx.stroke();
+
+        // Hinged Obsidian Lower Jaw + Jagged Molten Fangs!
+        ctx.fillStyle = rockMid;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6;
+        roundRect(ctx, -86, 16 + jawOpen, 118, 28, 12);
+        ctx.fill(); ctx.stroke();
+
+        // Upper & Lower Obsidian-Lava Fangs
+        ctx.fillStyle = '#ffe066';
+        ctx.lineWidth = 3;
+        for (const fx of [-68, -44, -20, 4]) {
+          ctx.beginPath();
+          ctx.moveTo(fx - 7, 4); ctx.lineTo(fx, 18); ctx.lineTo(fx + 7, 4); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(fx - 6, 18 + jawOpen); ctx.lineTo(fx + 1, 6 + jawOpen); ctx.lineTo(fx + 8, 18 + jawOpen); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+
+        // -------------------------------------------------------------
+        // PART 2 (parts >= 4): COLOSSAL FRONT/RIGHT MAGMA FIST ARM!
+        // Breaks off at 300 HP!
+        // -------------------------------------------------------------
+        if (parts >= 4) {
+          ctx.save();
+          ctx.translate(-104, -264);
+          const raise = (en.charge || 0) * 0.55;
+          ctx.rotate(0.22 - armSwing * 0.012 + raise);
+          // Huge Spiky Obsidian Shoulder Boulder
+          ctx.fillStyle = rockMid;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 6.5;
+          ctx.beginPath();
+          ctx.arc(-8, -8, 46, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          // Heavy Lava-Cracked Forearm
+          ctx.fillStyle = rockDark;
+          roundRect(ctx, -56, 14, 80, 144, 28);
+          ctx.fill(); ctx.stroke();
+          // Glowing magma cracks
+          ctx.strokeStyle = magmaBright;
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.moveTo(-18, -10); ctx.lineTo(-30, 56); ctx.lineTo(-14, 126);
+          ctx.stroke();
+          ctx.strokeStyle = magmaCore;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          // Colossal Spiked Lava-Smashing Fist
+          ctx.fillStyle = rockMid;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 6.5;
+          roundRect(ctx, -74, 122, 102, 82, 26);
+          ctx.fill(); ctx.stroke();
+          // Glowing Molten Claws
+          ctx.fillStyle = magmaBright;
+          for (const kx of [-54, -26, 4]) {
+            ctx.beginPath();
+            ctx.moveTo(kx - 11, 200); ctx.lineTo(kx, 230); ctx.lineTo(kx + 11, 200); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+          }
+          ctx.restore();
+        } else {
+          // Broken Front Shoulder Socket dripping molten lava!
+          drawBrokenLavaStump(-102, -260, 36);
+        }
+
+        // Progressive 5-Layer Symbiote Webbing support (when Carnage webs the Lava Kaiju with V!)
+        if ((en.webStacks || 0) > 0) {
+          this._drawTrexProgressiveWebs(ctx, en, 440, 445, t);
+        }
+
+        ctx.restore();
       }
 
       ctx.restore();
 
-      // World-space non-flipped overlays: Mini HP bar for tough small monsters, Web Cocoon, OR Giant Kaiju Web Counter!
-      const isGiant = en.type === 'trex'
-        || en.type === 'mega_gorilla'
-        || en.type === 'kraken_mech'
-        || en.type === 'ice_wolf'
-        || en.type === 'red_dragon'
-        || en.type === 'ice_queen';
+      // World-space non-flipped overlays: Mini HP bar for tough small monsters, Web Cocoon, Lava 5-Part Badge, OR Giant Kaiju Web Counter!
+      const isGiant = (window.CarnageGame && typeof window.CarnageGame.isGiantMonster === 'function')
+        ? window.CarnageGame.isGiantMonster(en.type)
+        : (en.type === 'trex' || en.type === 'mega_gorilla' || en.type === 'kraken_mech' || en.type === 'ice_wolf' || en.type === 'red_dragon' || en.type === 'ice_queen' || en.type === 'lava_kaiju');
       if (!isGiant && en.maxHp > 1 && en.hp < en.maxHp) {
         const bw = 48;
         const bx = cx - bw / 2;
@@ -4669,6 +5234,149 @@
       } else if (isGiant && (en.webStacks || 0) > 0) {
         this._drawTrexWebBadge(ctx, en, t);
       }
+      if (en.type === 'lava_kaiju') {
+        this._drawLavaPartsBadge(ctx, en, t);
+      }
+    }
+
+    _drawLavaPartsBadge(ctx, en, t) {
+      const cx = en.x + en.w / 2;
+      const hasWebBadge = (en.webStacks || 0) > 0;
+      const by = en.y - (hasWebBadge ? 92 : 42);
+      const parts = typeof en.partsLeft === 'number' ? en.partsLeft : Math.max(1, Math.ceil((en.hp || 1) / 100));
+      const pulse = (en.partBreakAnim || 0) > 0 ? 1 + Math.sin(t * 28) * 0.1 : 1;
+
+      ctx.save();
+      ctx.translate(cx, by);
+      ctx.scale(pulse, pulse);
+
+      ctx.fillStyle = 'rgba(26, 12, 16, 0.92)';
+      ctx.strokeStyle = '#ff6200';
+      ctx.lineWidth = 3.5;
+      roundRect(ctx, -138, -22, 276, 40, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = '900 15px "Trebuchet MS", sans-serif';
+      ctx.fillStyle = '#ffd229';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`🌋 PARTES ${parts}/5`, -124, -1);
+
+      for (let i = 0; i < 5; i++) {
+        const intact = i < parts;
+        const dx = 10 + i * 26;
+        ctx.beginPath();
+        ctx.moveTo(dx, -11);
+        ctx.lineTo(dx + 9, -2);
+        ctx.lineTo(dx + 6, 9);
+        ctx.lineTo(dx - 6, 9);
+        ctx.lineTo(dx - 9, -2);
+        ctx.closePath();
+        ctx.fillStyle = intact ? '#ff5a00' : '#2d252b';
+        ctx.fill();
+        ctx.strokeStyle = intact ? '#ffd229' : '#574a54';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    _drawFallingPart(ctx, fp, t) {
+      const alpha = fp.life < 0.7 ? Math.max(0, fp.life / 0.7) : 1;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(fp.x, fp.y);
+      ctx.rotate(fp.rot || 0);
+
+      // Fiery glow around the detached volcanic body chunk!
+      const fg = ctx.createRadialGradient(0, 0, 8, 0, 0, fp.r * 1.4);
+      fg.addColorStop(0, 'rgba(255, 130, 20, 0.55)');
+      fg.addColorStop(1, 'rgba(255, 50, 0, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(0, 0, fp.r * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#362a31';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 5.5;
+
+      if (fp.partNum === 1 || fp.partNum === 2) {
+        // Tumbling Giant Molten Fist Arm!
+        roundRect(ctx, -36, -64, 72, 92, 22);
+        ctx.fill(); ctx.stroke();
+        roundRect(ctx, -44, 14, 88, 56, 20);
+        ctx.fill(); ctx.stroke();
+        // Glowing lava fracture & knuckle claws
+        ctx.strokeStyle = '#ff6200';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(-6, -54); ctx.lineTo(10, -8); ctx.lineTo(-4, 46);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffd229';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.fillStyle = '#ff5a00';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3.5;
+        for (const kx of [-24, 0, 24]) {
+          ctx.beginPath();
+          ctx.moveTo(kx - 9, 68); ctx.lineTo(kx, 90); ctx.lineTo(kx + 9, 68); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        }
+      } else if (fp.partNum === 3) {
+        // Tumbling Twin Volcanic Horn Spire!
+        ctx.beginPath();
+        ctx.moveTo(-48, 36);
+        ctx.lineTo(-28, -56);
+        ctx.lineTo(6, -16);
+        ctx.lineTo(36, -58);
+        ctx.lineTo(50, 36);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#ff6200';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(-26, 26); ctx.lineTo(-20, -34);
+        ctx.moveTo(28, 26); ctx.lineTo(30, -36);
+        ctx.stroke();
+      } else if (fp.partNum === 4) {
+        // Tumbling Cracked Obsidian Chest Armor Slab!
+        ctx.beginPath();
+        ctx.moveTo(-62, -38);
+        ctx.lineTo(0, -56);
+        ctx.lineTo(62, -38);
+        ctx.lineTo(50, 44);
+        ctx.lineTo(0, 56);
+        ctx.lineTo(-50, 44);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#ffd229';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(-42, -20); ctx.lineTo(0, 0); ctx.lineTo(44, -14);
+        ctx.moveTo(0, -48); ctx.lineTo(0, 48);
+        ctx.stroke();
+      } else {
+        // Final Volcanic Head / Core Rock Chunk!
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const a = (Math.PI * 2 * k) / 8;
+          const rr = fp.r * (k % 2 === 0 ? 1.05 : 0.78);
+          if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffd229';
+        ctx.beginPath();
+        ctx.arc(0, 0, fp.r * 0.36, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
     }
 
     _drawPlayerIceBlock(ctx, p, t) {

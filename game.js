@@ -58,6 +58,7 @@
         bossWrap: document.getElementById('boss-bar-wrap'),
         bossNameTag: document.getElementById('boss-name-tag'),
         bossFill: document.getElementById('boss-hp-fill'),
+        bossSegments: document.getElementById('boss-segments'),
         toast: document.getElementById('toast-banner'),
         menuOverlay: document.getElementById('menu-overlay'),
         helpOverlay: document.getElementById('help-overlay'),
@@ -129,6 +130,7 @@
         projectiles: [],
         particles: [],
         explosions: [],
+        fallingParts: [],
         destroyedBuildings: new Set(),
         bigExplosion: null,
         popups: [],
@@ -887,6 +889,7 @@
         projectiles: [],
         particles: [],
         explosions: [],
+        fallingParts: [],
         destroyedBuildings: new Set(),
         bigExplosion: null,
         popups: [],
@@ -1198,7 +1201,7 @@
         st.hearts = st.hearts.filter((h) => !h.collected && h.x > cutoff);
         st.strawberries = (st.strawberries || []).filter((sb) => !sb.collected && sb.x > cutoff);
         st.stars = st.stars.filter((s) => !s.collected && s.x > cutoff);
-        st.enemies = st.enemies.filter((e) => !e.dead && e.maxX > cutoff);
+        st.enemies = st.enemies.filter((e) => !e.dead && (e.maxX > cutoff || e.x + e.w > cutoff));
       }
     }
 
@@ -2079,6 +2082,7 @@
       const p = st.player;
       const atkBox = this._getAttackBox();
       const isSuper = p.superTimer > 0;
+      const spawnedEnemies = [];
 
       for (const en of st.enemies) {
         if (en.dead) continue;
@@ -2086,6 +2090,7 @@
         if (en.hitCooldown > 0) en.hitCooldown = Math.max(0, en.hitCooldown - dt);
         if ((en.flameTickCd || 0) > 0) en.flameTickCd = Math.max(0, en.flameTickCd - dt);
         if ((en.webHitAnim || 0) > 0) en.webHitAnim = Math.max(0, en.webHitAnim - dt);
+        if ((en.partBreakAnim || 0) > 0) en.partBreakAnim = Math.max(0, en.partBreakAnim - dt);
 
         // Update Web-Trapped timers!
         const isGiant = this._isGiantMonster(en);
@@ -2430,6 +2435,190 @@
           } else {
             en.charge = 0;
           }
+        } else if (!enemyWebFrozen && en.type === 'lava_minion') {
+          // 🔥 MINION DE LAVA: flies out of the Lava Kaiju's mouth, splashes on the street & hops to attack Carnage!
+          const gY = (st.level && st.level.groundY) || 580;
+          const floorY = gY - en.h;
+          if (en.airborneSpawn) {
+            en.vy = (en.vy || 0) + 1320 * dt;
+            en.x += (en.vx || 0) * dt;
+            en.y += en.vy * dt;
+            if (Math.random() < 0.55) {
+              this._spawnParticle(
+                en.x + en.w / 2,
+                en.y + en.h / 2,
+                (Math.random() - 0.5) * 60,
+                -40 - Math.random() * 50,
+                Math.random() < 0.5 ? '#ff5a00' : '#ffd229',
+                5.5,
+                0.32,
+                'circle'
+              );
+            }
+            if (en.y >= floorY) {
+              en.y = floorY;
+              en.baseY = floorY;
+              en.vy = 0;
+              en.vx = 0;
+              en.airborneSpawn = false;
+              en.minX = Math.max(10, en.x - 950);
+              en.maxX = en.x + 950;
+              this._spawnBurst(en.x + en.w / 2, gY - 6, 10, '#ff5a00', 'star');
+              this._spawnPopup(en.x + en.w / 2, en.y - 16, 'PLOP! 🔥', '#ffd229', '#c81022', 26);
+            }
+          } else {
+            const pcx = p.x + p.w / 2;
+            const mcx = en.x + en.w / 2;
+            const dx = pcx - mcx;
+            if (Math.abs(dx) > 18 && Math.abs(dx) < 1200) {
+              en.dir = dx >= 0 ? 1 : -1;
+            }
+            en.x += en.dir * en.speed * dt;
+            if (en.x < 12) { en.x = 12; en.dir = 1; }
+            if (st.level && !st.level.infinite && en.x + en.w > st.level.width - 12) {
+              en.x = st.level.width - 12 - en.w;
+              en.dir = -1;
+            }
+            en.hopTimer = (en.hopTimer ?? 1.2) - dt;
+            if (en.y >= floorY - 1 && en.hopTimer <= 0 && Math.abs(dx) < 680) {
+              en.vy = -410;
+              en.hopTimer = this.difficulty === 'easy' ? 1.75 : 1.25;
+              this._spawnBurst(en.x + en.w / 2, gY - 4, 5, '#ff6b00', 'circle');
+            }
+            if (en.y < floorY || (en.vy || 0) < 0) {
+              en.vy = (en.vy || 0) + 1380 * dt;
+              en.y += en.vy * dt;
+              if (en.y >= floorY) {
+                en.y = floorY;
+                en.vy = 0;
+              }
+            }
+            if (Math.random() < 0.16) {
+              this._spawnParticle(
+                en.x + en.w / 2 + (Math.random() - 0.5) * 28,
+                en.y + 10,
+                (Math.random() - 0.5) * 35,
+                -45 - Math.random() * 55,
+                Math.random() < 0.5 ? '#ff5a00' : '#ffd229',
+                4,
+                0.28,
+                'circle'
+              );
+            }
+          }
+        } else if (!enemyWebFrozen && en.type === 'lava_kaiju') {
+          // =================================================
+          // 🌋 MONSTRO DE LAVA KAIJU (500 HP • 5 PARTES QUE CAEM A CADA 100 HITS + COSPE MINIONS DE LAVA!)
+          // =================================================
+          const lCenter = en.x + en.w / 2;
+          const pcx = p.x + p.w / 2;
+          const pcy = p.y + p.h * 0.5;
+          const distToPlayer = Math.abs(pcx - lCenter);
+          const webSlow = Math.max(0.18, 1 - (en.webStacks || 0) * 0.2);
+          const partsLeft = typeof en.partsLeft === 'number' ? en.partsLeft : 5;
+
+          // Rising magma sparks from exposed volcanic cracks (more intense as parts break off!)
+          if (Math.random() < 0.18 + (5 - partsLeft) * 0.08) {
+            this._spawnParticle(
+              lCenter + (Math.random() - 0.5) * 220,
+              en.y + 90 + Math.random() * 240,
+              (Math.random() - 0.5) * 55,
+              -65 - Math.random() * 85,
+              Math.random() < 0.45 ? '#ffd229' : '#ff4d00',
+              5.5 + Math.random() * 3.5,
+              0.42,
+              Math.random() < 0.35 ? 'star' : 'circle'
+            );
+          }
+
+          if (distToPlayer < 1020) {
+            en.dir = pcx < lCenter ? -1 : 1;
+            en.shootTimer -= dt;
+            if (en.shootTimer < 0.9) {
+              en.charge = Math.max(0, 1 - en.shootTimer / 0.9);
+            } else {
+              en.charge = 0;
+              en.x += en.dir * en.speed * 0.52 * webSlow * dt;
+              en.x = Math.max(en.minX, Math.min(en.maxX - en.w, en.x));
+            }
+            if (en.shootTimer <= 0) {
+              en.charge = 0;
+              const rageMult = partsLeft <= 2 ? 0.82 : 1.0;
+              en.shootTimer = (this.difficulty === 'easy' ? 3.4 : 2.55) * rageMult;
+              const mouthX = lCenter + en.dir * 126;
+              const mouthY = en.y + 132;
+
+              // Count currently active lava minions so the street stays fun & smooth!
+              let liveMinions = spawnedEnemies.filter((m) => m.type === 'lava_minion').length;
+              for (const other of st.enemies) {
+                if (!other.dead && other.type === 'lava_minion') liveMinions++;
+              }
+
+              if (liveMinions < 5) {
+                const want = partsLeft <= 2 ? 3 : 2;
+                const count = Math.min(want, 6 - liveMinions);
+                if (typeof this.sound.volcanoRoar === 'function') this.sound.volcanoRoar();
+                else if (typeof this.sound.dinoRoar === 'function') this.sound.dinoRoar();
+                if (typeof this.sound.lavaSpit === 'function') this.sound.lavaSpit();
+                this._addShake(8, 0.24);
+                this._spawnPopup(lCenter + en.dir * 75, en.y + 38, 'CUSPE MINIONS! 🌋', '#ffd229', '#c81022', 48);
+                this._spawnBurst(mouthX, mouthY, 18, '#ff5a00', 'star');
+                this._spawnBurst(mouthX, mouthY, 10, '#ffd229', 'circle');
+
+                const gY = (st.level && st.level.groundY) || 580;
+                for (let k = 0; k < count; k++) {
+                  const mId = (st.nextEnemyId = (st.nextEnemyId || 500) + 1);
+                  const minion = CG.createEnemyInstance(
+                    {
+                      type: 'lava_minion',
+                      x: mouthX - 30,
+                      y: gY - 42,
+                      minX: Math.max(10, mouthX - 950),
+                      maxX: mouthX + 950,
+                      dir: en.dir
+                    },
+                    mId,
+                    this.difficulty,
+                    0
+                  );
+                  minion.x = mouthX - minion.w / 2;
+                  minion.y = mouthY - minion.h / 2;
+                  minion.baseY = gY - minion.h;
+                  minion.airborneSpawn = true;
+                  const spreadDist = 230 + k * 125 + Math.random() * 55;
+                  minion.vx = en.dir * spreadDist;
+                  minion.vy = -420 - k * 55;
+                  spawnedEnemies.push(minion);
+                }
+              } else {
+                // Full pack of minions already active -> launch blazing magma fireballs!
+                if (typeof this.sound.lavaSpit === 'function') this.sound.lavaSpit();
+                this._spawnPopup(lCenter + en.dir * 75, en.y + 38, 'BOLA DE LAVA! 🔥', '#ffd229', '#ff3a00', 44);
+                const baseAng = Math.atan2(pcy - mouthY, pcx - mouthX);
+                const spd = this.difficulty === 'easy' ? 310 : 385;
+                for (const off of [-0.14, 0.14]) {
+                  const a = baseAng + off;
+                  st.projectiles.push({
+                    kind: 'fire',
+                    x: mouthX,
+                    y: mouthY,
+                    vx: Math.cos(a) * spd,
+                    vy: Math.sin(a) * spd - 45,
+                    r: 22,
+                    gravity: 165,
+                    friendly: false,
+                    life: 3.4
+                  });
+                }
+                this._spawnBurst(mouthX, mouthY, 14, '#ff5a00', 'star');
+              }
+            }
+          } else {
+            en.charge = 0;
+            en.x += en.dir * en.speed * webSlow * dt;
+            if (en.x <= en.minX) { en.x = en.minX; en.dir = 1; }
+            else if (en.x + en.w >= en.maxX) { en.x = en.maxX - en.w; en.dir = -1; }
+          }
         } else if (!enemyWebFrozen && en.type === 'ice_queen') {
           // 👑❄️ ICE QUEEN KAIJU (65 HP — Casts Crystal Freeze Bolts that FREEZE the Player for 2s!)
           const qCenter = en.x + en.w / 2;
@@ -2629,6 +2818,10 @@
           }
         }
       }
+
+      if (spawnedEnemies.length > 0) {
+        st.enemies.push(...spawnedEnemies);
+      }
     }
 
     _isGiantMonster(en) {
@@ -2641,6 +2834,7 @@
       if (type === 'ice_wolf') return '🐺 LOBO DO GELO';
       if (type === 'red_dragon') return '🐉 DRAGÃO VERMELHO';
       if (type === 'ice_queen') return '👑 ICE QUEEN';
+      if (type === 'lava_kaiju') return '🌋 MONSTRO DE LAVA';
       return '🤖 MECHA T-REX';
     }
 
@@ -2715,6 +2909,9 @@
       const st = this.state;
       const p = st.player;
       en.hp = Math.max(0, (en.hp || 1) - damage);
+      if (en.type === 'lava_kaiju') {
+        this._checkLavaKaijuPartBreak(en);
+      }
       if (en.hp <= 0) {
         if (en.type === 'trex') {
           if (p.inMechaTrex) {
@@ -2746,6 +2943,113 @@
       this._spawnPopup(popX, popY, word, '#ffffff', '#e6192e', 32);
       this._spawnBurst(popX, popY + 25, 8, '#21d4fd', 'star');
       this._spawnBurst(popX, popY + 25, 6, '#ffd229', 'circle');
+    }
+
+    _checkLavaKaijuPartBreak(en) {
+      const st = this.state;
+      const prevParts = typeof en.partsLeft === 'number' ? en.partsLeft : 5;
+      const newParts = Math.max(0, Math.min(5, Math.ceil((en.hp || 0) / 100)));
+      if (newParts >= prevParts) return;
+
+      const partNames = [
+        '',
+        'BRAÇO ESQUERDO DE LAVA',
+        'BRAÇO DIREITO DE LAVA',
+        'COROA VULCÂNICA',
+        'ARMADURA DO PEITO',
+        'NÚCLEO DE LAVA'
+      ];
+      let lastBrokenNum = 1;
+      while (en.partsLeft > newParts) {
+        const brokenNum = 6 - en.partsLeft; // 1, 2, 3, 4, 5
+        en.partsLeft--;
+        en.partBreakAnim = 0.65;
+        lastBrokenNum = brokenNum;
+        this._spawnLavaFallingPart(en, brokenNum);
+      }
+
+      if (typeof this.sound.lavaPartBreak === 'function') this.sound.lavaPartBreak();
+      else this.sound.crateBreak();
+      this._addShake(14, 0.42);
+
+      const cx = en.x + en.w / 2;
+      const cy = en.y + en.h * 0.4;
+      st.score += 400;
+
+      if (en.partsLeft > 0) {
+        this._spawnPopup(cx, en.y + 68, `💥 PARTE ${lastBrokenNum}/5 CAIU!`, '#ffffff', '#ff3a00', 56);
+        this.showToast(`🌋 ${partNames[lastBrokenNum]} QUEBROU E CAIU! FALTAM ${en.partsLeft}/5 PARTES! (+400)`, 3.2);
+        // Drop rewarding orbs & a strawberry whenever a 100-hit piece breaks off!
+        for (let k = -1; k <= 2; k++) {
+          st.orbs.push({ x: cx + k * 42, y: en.y + en.h - 56 - Math.abs(k) * 14, collected: false });
+        }
+        st.strawberries.push({ x: cx - (en.dir || -1) * 55, y: en.y + en.h - 58, collected: false });
+      }
+    }
+
+    _spawnLavaFallingPart(en, partNum) {
+      const st = this.state;
+      if (!st.fallingParts) st.fallingParts = [];
+      const cx = en.x + en.w / 2;
+      const bottomY = en.y + en.h;
+      const flip = (en.dir || -1) === -1 ? 1 : -1;
+
+      // Exact body-part world launch offsets matching renderer.js local coordinates!
+      const partConfigs = {
+        1: { ox: 120 * flip,  oy: -240, vx: 195 * flip,  vy: -380, r: 58 }, // Rear Giant Arm
+        2: { ox: -125 * flip, oy: -250, vx: -225 * flip, vy: -410, r: 62 }, // Front Giant Arm
+        3: { ox: 18 * flip,   oy: -410, vx: 115 * flip,  vy: -475, r: 56 }, // Twin Volcano Spires & Horns
+        4: { ox: -25 * flip,  oy: -235, vx: -170 * flip, vy: -355, r: 66 }, // Obsidian Chest Armor Plate
+        5: { ox: 0,           oy: -345, vx: -95 * flip,  vy: -460, r: 64 }  // Final Volcanic Head / Core
+      };
+      const cfg = partConfigs[partNum] || partConfigs[1];
+      const sx = cx + cfg.ox;
+      const sy = bottomY + cfg.oy;
+
+      st.fallingParts.push({
+        partNum,
+        x: sx,
+        y: sy,
+        vx: cfg.vx + (Math.random() - 0.5) * 60,
+        vy: cfg.vy,
+        rot: (Math.random() - 0.5) * 0.4,
+        vrot: (cfg.vx >= 0 ? 1 : -1) * (3.6 + Math.random() * 2.2),
+        r: cfg.r,
+        life: 3.4,
+        maxLife: 3.4,
+        bounces: 0
+      });
+
+      // Fiery comic mini-explosion right where the giant magma piece snapped off!
+      if (!st.explosions) st.explosions = [];
+      st.explosions.push({
+        x: sx,
+        y: sy,
+        scale: 0.58,
+        life: 0.72,
+        maxLife: 0.72,
+        puffs: [
+          { ox: 0, oy: 0, r: 84, delay: 0.0, dur: 0.58 },
+          { ox: -54, oy: -36, r: 62, delay: 0.05, dur: 0.54 },
+          { ox: 58, oy: -28, r: 64, delay: 0.09, dur: 0.54 },
+          { ox: 0, oy: 42, r: 58, delay: 0.13, dur: 0.52 }
+        ]
+      });
+
+      for (let i = 0; i < 24; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 120 + Math.random() * 340;
+        this._spawnParticle(
+          sx + (Math.random() - 0.5) * 45,
+          sy + (Math.random() - 0.5) * 45,
+          Math.cos(ang) * spd,
+          Math.sin(ang) * spd - 120,
+          i % 3 === 0 ? '#2b2228' : (i % 3 === 1 ? '#ff4d00' : '#ffd229'),
+          6 + Math.random() * 6,
+          0.55 + Math.random() * 0.45,
+          i % 2 === 0 ? 'confetti' : 'star'
+        );
+      }
     }
 
     _defeatEnemy(en, customWord) {
@@ -2808,9 +3112,10 @@
     _triggerEpicMechaExplosion(en) {
       const st = this.state;
       const p = st.player;
+      const reward = en.type === 'lava_kaiju' ? 3000 : 1500;
       en.dead = true;
       st.defeatedCount++;
-      st.score += 1500;
+      st.score += reward;
       if (p.superTimer <= 0) p.superEnergy = Math.min(200, p.superEnergy + 50);
 
       const cx = en.x + en.w / 2;
@@ -2862,11 +3167,13 @@
 
       const gName = this._getGiantMonsterLabel(en.type);
       this._spawnPopup(cx, en.y + 85, 'KA-BOOOOM!! 💥', '#ffffff', '#ff3a00', 64);
-      this._spawnPopup(cx + 75, en.y + 185, '+1500!', '#12121a', '#ffd229', 42);
+      this._spawnPopup(cx + 75, en.y + 185, `+${reward}!`, '#12121a', '#ffd229', 42);
       this.showToast(
         (en.type === 'trex' && p.inMechaTrex)
           ? '💥 KA-BOOOOM! T-REX RIVAL EXPLODIDO EM MIL PEDAÇOS! +1500!'
-          : `💥 KA-BOOOOM! ${gName} EXPLODIU! +1500 PONTOS!`,
+          : (en.type === 'lava_kaiju'
+            ? '🌋💥 TODAS AS 5 PARTES DESTRUÍDAS! MONSTRO DE LAVA EXPLODIU! +3000 PONTOS!'
+            : `💥 KA-BOOOOM! ${gName} EXPLODIU! +1500 PONTOS!`),
         3.2
       );
 
@@ -3549,11 +3856,13 @@
         }
       }
 
-      // 5. OBLITERATE EVERY ENEMY & COLOSSAL KAIJU IN VIEW (Even a full-HP Mecha T-Rex!)
+      // 5. OBLITERATE EVERY ENEMY & COLOSSAL KAIJU IN VIEW (Shatters 2 full 100-HP parts off the 500-HP Lava Kaiju!)
       for (const en of st.enemies) {
         if (en.dead) continue;
         if (en.x + en.w >= leftX && en.x <= rightX) {
-          if (this._isGiantMonster(en)) {
+          if (en.type === 'lava_kaiju') {
+            this._hitEnemy(en, 200, '☄️ -200 BIG EXP!');
+          } else if (this._isGiantMonster(en)) {
             this._triggerEpicMechaExplosion(en);
           } else {
             this._defeatEnemy(en, '☄️ BIG EXPLOSION!');
@@ -4124,6 +4433,50 @@
         exp.life -= dt;
         if (exp.life <= 0) st.explosions.splice(i, 1);
       }
+      const gY = (st.level && st.level.groundY) || 580;
+      for (let i = (st.fallingParts || []).length - 1; i >= 0; i--) {
+        const fp = st.fallingParts[i];
+        fp.life -= dt;
+        fp.vy += 1320 * dt;
+        fp.x += fp.vx * dt;
+        fp.y += fp.vy * dt;
+        fp.rot += fp.vrot * dt;
+        if (fp.y + fp.r * 0.55 >= gY) {
+          fp.y = gY - fp.r * 0.55;
+          if (Math.abs(fp.vy) > 155) {
+            fp.vy = -fp.vy * 0.4;
+            fp.vx *= 0.66;
+            fp.vrot *= 0.55;
+            fp.bounces = (fp.bounces || 0) + 1;
+            if (fp.bounces === 1) {
+              this._addShake(7, 0.16);
+              if (typeof this.sound.crateBreak === 'function') this.sound.crateBreak();
+              this._spawnBurst(fp.x, gY - 8, 14, '#ff5a00', 'star');
+              this._spawnBurst(fp.x, gY - 8, 8, '#ffd229', 'circle');
+            }
+          } else {
+            fp.vy = 0;
+            fp.vx *= 0.84;
+            fp.vrot *= 0.78;
+          }
+        }
+        if (Math.random() < 0.36) {
+          this._spawnParticle(
+            fp.x + (Math.random() - 0.5) * fp.r,
+            fp.y + (Math.random() - 0.5) * fp.r * 0.6,
+            (Math.random() - 0.5) * 45,
+            -55 - Math.random() * 65,
+            Math.random() < 0.5 ? '#ff5a00' : '#4a434a',
+            5.5,
+            0.42,
+            'circle'
+          );
+        }
+        if (fp.life <= 0) {
+          this._spawnBurst(fp.x, fp.y, 12, '#ff5a00', 'circle');
+          st.fallingParts.splice(i, 1);
+        }
+      }
     }
 
     _getNearbyTrex() {
@@ -4263,7 +4616,7 @@
       }
       this.ui.score.textContent = st.score;
 
-      // Boss Bar (Spider-Man Boss OR Colossal 100-Hit Mecha T-Rex!)
+      // Boss Bar (Spider-Man Boss OR Colossal Kaijus including 500-HP 5-Part Lava Kaiju!)
       const nearTrex = this._getNearbyTrex();
       if (st.boss && st.bossActive) {
         this.ui.bossWrap.classList.remove('hidden');
@@ -4272,22 +4625,30 @@
         }
         const bossPct = Math.max(0, (st.boss.hp / st.boss.maxHp) * 100);
         this.ui.bossFill.style.width = `${bossPct}%`;
+        this.ui.bossFill.classList.remove('lava-fill');
+        if (this.ui.bossSegments) this.ui.bossSegments.classList.add('hidden');
       } else if (nearTrex) {
         this.ui.bossWrap.classList.remove('hidden');
+        const isLava = nearTrex.type === 'lava_kaiju';
         if (this.ui.bossNameTag) {
           const gLabel = this._getGiantMonsterLabel(nearTrex.type);
+          const partTxt = isLava ? ` • PARTES: ${nearTrex.partsLeft ?? Math.ceil(nearTrex.hp / 100)}/5` : '';
           if ((nearTrex.webLockTimer || 0) > 0) {
-            this.ui.bossNameTag.textContent = `${gLabel} — 🕸️ IMÓVEL (${Math.ceil(nearTrex.webLockTimer)}s) • ${nearTrex.hp}/${nearTrex.maxHp}`;
+            this.ui.bossNameTag.textContent = `${gLabel} — 🕸️ IMÓVEL (${Math.ceil(nearTrex.webLockTimer)}s)${partTxt} • ${nearTrex.hp}/${nearTrex.maxHp}`;
           } else if ((nearTrex.webStacks || 0) > 0) {
-            this.ui.bossNameTag.textContent = `${gLabel} — 🕸️ ${nearTrex.webStacks}/5 TEIAS • ${nearTrex.hp}/${nearTrex.maxHp}`;
+            this.ui.bossNameTag.textContent = `${gLabel} — 🕸️ ${nearTrex.webStacks}/5 TEIAS${partTxt} • ${nearTrex.hp}/${nearTrex.maxHp}`;
           } else {
-            this.ui.bossNameTag.textContent = `${gLabel} — ${nearTrex.hp} / ${nearTrex.maxHp} GOLPES`;
+            this.ui.bossNameTag.textContent = `${gLabel} — ${nearTrex.hp} / ${nearTrex.maxHp} GOLPES${partTxt}`;
           }
         }
         const trexPct = Math.max(0, (nearTrex.hp / nearTrex.maxHp) * 100);
         this.ui.bossFill.style.width = `${trexPct}%`;
+        this.ui.bossFill.classList.toggle('lava-fill', isLava);
+        if (this.ui.bossSegments) this.ui.bossSegments.classList.toggle('hidden', !isLava);
       } else {
         this.ui.bossWrap.classList.add('hidden');
+        this.ui.bossFill.classList.remove('lava-fill');
+        if (this.ui.bossSegments) this.ui.bossSegments.classList.add('hidden');
       }
 
       // Touch button contextual highlights & Carnage Mecha / Mecha T-Rex mode labels!

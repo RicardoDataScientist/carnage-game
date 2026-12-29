@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Carnage: Aventura na Cidade!</title>
-  <link rel="stylesheet" href="style.css?v=26" />
+  <link rel="stylesheet" href="style.css?v=27" />
 </head>
 <body>
   <div id="game-shell">
@@ -46,11 +46,14 @@
           <span class="divider">•</span>
           <span id="hud-stars" class="stars-display">☆☆☆</span>
         </div>
-        <!-- Boss / Colossal Mecha T-Rex HP Bar -->
+        <!-- Boss / Colossal Kaiju HP Bar -->
         <div id="boss-bar-wrap" class="boss-bar-wrap hidden">
           <div id="boss-name-tag" class="boss-name-tag">🕷️ HOMEM-ARANHA — DESAFIO NO TOPO!</div>
           <div class="boss-track">
             <div id="boss-hp-fill" class="boss-fill"></div>
+            <div id="boss-segments" class="boss-segments hidden" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
+            </div>
           </div>
         </div>
       </div>
@@ -381,9 +384,9 @@
     </div>
   </div>
 
-  <script src="audio.js?v=26"></script>
-  <script src="levels.js?v=26"></script>
-  <script src="renderer.js?v=26"></script>
-  <script src="game.js?v=26"></script>
+  <script src="audio.js?v=27"></script>
+  <script src="levels.js?v=27"></script>
+  <script src="renderer.js?v=27"></script>
+  <script src="game.js?v=27"></script>
 </body>
 </html>

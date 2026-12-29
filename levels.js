@@ -321,9 +321,9 @@
       ],
       enemies: [
         { type: 'spider_bot', x: 760, y: STREET_Y - 42, minX: 640, maxX: 960 },
-        { type: 'gargoyle', x: 1080, y: 255, minX: 900, maxX: 1260 },
-        { type: 'kraken_mech', x: 1380, y: STREET_Y - 42, minX: 1220, maxX: 1680, dir: -1 },
-        { type: 'slime_beast', x: 1680, y: STREET_Y - 42, minX: 1520, maxX: 1920 },
+        { type: 'kraken_mech', x: 960, y: STREET_Y - 42, minX: 800, maxX: 1240, dir: -1 },
+        { type: 'gargoyle', x: 1160, y: 255, minX: 940, maxX: 1340 },
+        { type: 'lava_kaiju', x: 1620, y: STREET_Y - 42, minX: 1360, maxX: 2040, dir: -1 },
         { type: 'turret', x: 1700, y: 348, dir: -1 }
       ]
     }
@@ -390,7 +390,8 @@
       || type === 'kraken_mech'
       || type === 'ice_wolf'
       || type === 'red_dragon'
-      || type === 'ice_queen';
+      || type === 'ice_queen'
+      || type === 'lava_kaiju';
   }
 
   function createVehicleInstance(v, id) {
@@ -431,12 +432,14 @@
       spider_bot:   { w: 78,  h: 64,  hp: 2,   spd: (easy ? 118 : 152) + heat * 28, flying: false },
       slime_beast:  { w: 76,  h: 84,  hp: 3,   spd: (easy ? 72 : 96) + heat * 20,  flying: false },
       gargoyle:     { w: 88,  h: 82,  hp: 2,   spd: (easy ? 105 : 138) + heat * 28, flying: true  },
+      lava_minion:  { w: 60,  h: 66,  hp: 2,   spd: (easy ? 132 : 168) + heat * 24, flying: false },
       trex:         { w: 350, h: 420, hp: 100, spd: easy ? 42 : 56,               flying: false },
       mega_gorilla: { w: 300, h: 390, hp: 55,  spd: easy ? 58 : 76,               flying: false },
       kraken_mech:  { w: 315, h: 405, hp: 70,  spd: easy ? 46 : 62,               flying: false },
       ice_wolf:     { w: 340, h: 340, hp: 60,  spd: easy ? 76 : 98,               flying: false },
       red_dragon:   { w: 370, h: 310, hp: 80,  spd: easy ? 74 : 96,               flying: true  },
-      ice_queen:    { w: 290, h: 405, hp: 65,  spd: easy ? 50 : 66,               flying: false }
+      ice_queen:    { w: 290, h: 405, hp: 65,  spd: easy ? 50 : 66,               flying: false },
+      lava_kaiju:   { w: 360, h: 435, hp: 500, spd: easy ? 36 : 48,               flying: false }
     };
     const sp = specs[type] || specs.patrol;
     const adjY = type === 'red_dragon'
@@ -458,6 +461,8 @@
       speed: sp.spd,
       hp: sp.hp,
       maxHp: sp.hp,
+      partsLeft: type === 'lava_kaiju' ? 5 : 0,
+      partBreakAnim: 0,
       dead: false,
       hitFlash: 0,
       hitCooldown: 0,
@@ -465,9 +470,9 @@
       charge: 0,
       fireBurstLeft: 0,
       fireBurstTimer: 0,
-      hopTimer: type === 'spider_bot' ? (1.1 + (id % 3) * 0.45) : (type === 'mega_gorilla' ? 2.4 : 0),
+      hopTimer: type === 'spider_bot' ? (1.1 + (id % 3) * 0.45) : (type === 'lava_minion' ? 0.9 : (type === 'mega_gorilla' ? 2.4 : 0)),
       shootTimer: giant
-        ? (easy ? 2.6 : 2.0)
+        ? (type === 'lava_kaiju' ? (easy ? 2.4 : 1.9) : (easy ? 2.6 : 2.0))
         : ((easy ? 2.4 : 1.75) - heat * 0.3 + (id % 3) * 0.4)
     };
   }
@@ -634,9 +639,9 @@
     }
 
     // Spawn a Rotating Colossal Kaiju Titan every 2 chunks!
-    // Cycles all 6 Titans: 🐺 Lobo do Gelo -> 🐉 Dragão Vermelho -> 👑❄️ Ice Queen -> 🤖 Mecha T-Rex -> 🦍 Gorila -> 🐙 Polvo!
+    // Cycles all 7 Titans: 🌋 Monstro de Lava -> 🐺 Lobo do Gelo -> 🐉 Dragão Vermelho -> 👑❄️ Ice Queen -> 🤖 Mecha T-Rex -> 🦍 Gorila -> 🐙 Polvo!
     if (chunkIdx % 2 === 1) {
-      const titanCycle = ['ice_wolf', 'red_dragon', 'ice_queen', 'trex', 'mega_gorilla', 'kraken_mech'];
+      const titanCycle = ['lava_kaiju', 'ice_wolf', 'red_dragon', 'ice_queen', 'trex', 'mega_gorilla', 'kraken_mech'];
       const titanIdx = Math.floor(chunkIdx / 2) % titanCycle.length;
       const titanType = titanCycle[titanIdx];
       const tx = startX + Math.round(out.chunkWidth * 0.44);
