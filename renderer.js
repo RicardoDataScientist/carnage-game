@@ -45,7 +45,8 @@
         run2: 'assets/carnage-run2.png',
         air: 'assets/carnage-air.png',
         attack: 'assets/carnage-attack.png',
-        mechaTrex: 'assets/mecha-trex.png'
+        mechaTrex: 'assets/mecha-trex.png',
+        carnageMecha: 'assets/carnage-mecha.png'
       };
       const out = {};
       for (const [key, src] of Object.entries(manifest)) {
@@ -2013,6 +2014,164 @@
         return;
       }
 
+      // =====================================================
+      // 🤖 PLAYABLE LEGO CARNAGE MECHA MODE! (Machine Gun + Flamethrower + Explosive Missiles!)
+      // =====================================================
+      if (p.inCarnageMecha) {
+        const img = this.sprites && this.sprites.carnageMecha;
+        const spriteReady = img && img.complete && img.naturalWidth > 0;
+        const moving = p.onGround && Math.abs(p.vx) > 18;
+        const airborne = !p.onGround;
+        const bob = moving ? Math.abs(Math.sin(t * 10.5)) * 7 : Math.sin(t * 3.2) * 2;
+        const tilt = moving ? 0.055 : (airborne ? Math.max(-0.16, Math.min(0.18, p.vy * 0.0002)) : 0);
+
+        ctx.save();
+        ctx.translate(cx, bottomY);
+
+        // Ground shadow under chunky LEGO Mecha boots
+        if (p.onGround) {
+          ctx.fillStyle = 'rgba(8, 8, 16, 0.5)';
+          ctx.beginPath();
+          ctx.ellipse(0, 2, 74, 11, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Crimson-Gold Cyber Reactor Aura behind Carnage Mecha
+        const mechAura = ctx.createRadialGradient(0, -118 - bob, 16, 0, -118 - bob, 140);
+        mechAura.addColorStop(0, 'rgba(230, 25, 46, 0.34)');
+        mechAura.addColorStop(0.65, 'rgba(255, 130, 30, 0.14)');
+        mechAura.addColorStop(1, 'rgba(230, 25, 46, 0)');
+        ctx.fillStyle = mechAura;
+        ctx.beginPath();
+        ctx.arc(0, -118 - bob, 140, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Super Furacão rings around Carnage Mecha!
+        if (isSuper) {
+          for (let ring = 0; ring < 5; ring++) {
+            const ry = -32 - ring * 44;
+            const rw = 96 + ring * 16 + Math.sin(t * 25 + ring) * 8;
+            ctx.strokeStyle = ring % 2 === 0 ? '#ffd229' : '#e6192e';
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.ellipse(0, ry, rw, 18, Math.sin(t * 18 + ring) * 0.12, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+
+        ctx.save();
+        const recoilX = (p.mechaGunFlash || 0) > 0 ? -4 : 0;
+        ctx.translate(recoilX * p.facing, -bob);
+        ctx.scale(p.facing * (p.scaleX || 1), p.scaleY || 1);
+        if (tilt !== 0) {
+          ctx.translate(0, -110);
+          ctx.rotate(tilt);
+          ctx.translate(0, 110);
+        }
+
+        // Twin Rocket Thruster Jets under LEGO Feet when jumping / airborne!
+        if (airborne) {
+          const jetH = 26 + Math.sin(t * 48) * 9;
+          for (const fx of [-28, 28]) {
+            ctx.fillStyle = '#ff5a00';
+            ctx.beginPath();
+            ctx.moveTo(fx - 12, -2);
+            ctx.lineTo(fx, jetH);
+            ctx.lineTo(fx + 12, -2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#ffd229';
+            ctx.beginPath();
+            ctx.moveTo(fx - 6, -2);
+            ctx.lineTo(fx, jetH * 0.65);
+            ctx.lineTo(fx + 6, -2);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        const drawH = 236;
+        const drawW = spriteReady ? drawH * (img.naturalWidth / img.naturalHeight) : 230;
+        if (spriteReady) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, -drawW * 0.5, -drawH + 6, drawW, drawH);
+        } else {
+          // Crisp LEGO Carnage Mecha fallback silhouette (with quartered chest emblem!)
+          ctx.fillStyle = '#e6192e';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 4;
+          roundRect(ctx, -44, -172, 88, 96, 12);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#14141d';
+          ctx.beginPath();
+          ctx.arc(0, -124, 24, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#e6192e';
+          ctx.beginPath();
+          ctx.moveTo(0, -124); ctx.arc(0, -124, 24, -Math.PI / 2, 0); ctx.closePath(); ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(0, -124); ctx.arc(0, -124, 24, Math.PI / 2, Math.PI); ctx.closePath(); ctx.fill();
+        }
+
+        // 1) Gatling Machine Gun Muzzle Star Flash on Cannon Arm!
+        if ((p.mechaGunFlash || 0) > 0) {
+          const gx = drawW * 0.31;
+          const gy = -drawH * 0.45;
+          ctx.save();
+          ctx.translate(gx, gy);
+          ctx.rotate(t * 42);
+          drawStarShape(ctx, 0, 0, 7, 26, 10);
+          ctx.fillStyle = '#ffd229';
+          ctx.fill();
+          ctx.strokeStyle = '#ff3a00';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, 0, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 2) Roaring Flamethrower Nozzle Cone Jet!
+        if ((p.mechaFlameFlash || 0) > 0) {
+          const fx = drawW * 0.3;
+          const fy = -drawH * 0.48;
+          const fl = 44 + Math.sin(t * 50) * 12;
+          const fg = ctx.createRadialGradient(fx + 10, fy, 4, fx + 18, fy, fl);
+          fg.addColorStop(0, '#ffffff');
+          fg.addColorStop(0.35, '#ffd229');
+          fg.addColorStop(0.7, '#ff5500');
+          fg.addColorStop(1, 'rgba(255, 40, 0, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(fx + 14, fy, fl, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 3) Upper Shoulder Rocket Pod Ignition Flash when Launching Missile!
+        if ((p.mechaMissileFlash || 0) > 0) {
+          const mx = drawW * 0.14;
+          const my = -drawH * 0.72;
+          const mr = 24 + (p.mechaMissileFlash / 0.24) * 32;
+          const mg = ctx.createRadialGradient(mx, my, 4, mx, my, mr);
+          mg.addColorStop(0, '#ffffff');
+          mg.addColorStop(0.45, '#ffd229');
+          mg.addColorStop(0.8, 'rgba(255, 70, 20, 0.6)');
+          mg.addColorStop(1, 'rgba(255, 70, 20, 0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath();
+          ctx.arc(mx, my, mr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
+
       const gs = p.giantScale || 1;
       const isGiant = gs > 1.05;
       const running = p.onGround && Math.abs(p.vx) > 25;
@@ -3043,6 +3202,106 @@
         ctx.beginPath();
         ctx.arc(4, 0, pr.r * 0.3, 0, Math.PI * 2);
         ctx.fill();
+      } else if (pr.kind === 'bullet') {
+        // Carnage Mecha High-Speed Gatling Machine Gun Tracer!
+        ctx.rotate(-t * 10 + Math.atan2(pr.vy, pr.vx));
+        ctx.fillStyle = '#ff6b00';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.4;
+        roundRect(ctx, -18, -5, 28, 10, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffd229';
+        roundRect(ctx, -10, -3, 18, 6, 3);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(7, 0, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pr.kind === 'flame') {
+        // Carnage Mecha Roaring Flamethrower Plume!
+        ctx.rotate(-t * 10);
+        const age = 1 - Math.max(0, pr.life / (pr.maxLife || 0.48));
+        const rad = (pr.r || 18) * (0.75 + age * 1.15);
+        const alpha = age > 0.65 ? Math.max(0, (1 - age) / 0.35) : 0.92;
+        ctx.globalAlpha = alpha;
+
+        const fg = ctx.createRadialGradient(0, 0, 2, 0, 0, rad);
+        if (age < 0.3) {
+          fg.addColorStop(0, '#ffffff');
+          fg.addColorStop(0.4, '#ffe14d');
+          fg.addColorStop(0.78, '#ff6200');
+          fg.addColorStop(1, 'rgba(230, 25, 46, 0)');
+        } else {
+          fg.addColorStop(0, '#ffd229');
+          fg.addColorStop(0.48, '#ff5500');
+          fg.addColorStop(0.82, '#c81022');
+          fg.addColorStop(1, 'rgba(50, 20, 20, 0)');
+        }
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pr.kind === 'missile') {
+        // Carnage Mecha Heavy Explosive Rocket Missile!
+        const ang = Math.atan2(pr.vy, pr.vx);
+        ctx.rotate(-t * 10 + ang);
+        const flick = 1 + Math.sin(t * 55 + pr.x) * 0.25;
+
+        // Blazing rocket thruster exhaust flame
+        ctx.fillStyle = '#ff5a00';
+        ctx.beginPath();
+        ctx.moveTo(-18, -7);
+        ctx.lineTo(-42 * flick, 0);
+        ctx.lineTo(-18, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffd229';
+        ctx.beginPath();
+        ctx.moveTo(-18, -4);
+        ctx.lineTo(-32 * flick, 0);
+        ctx.lineTo(-18, 4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Black stabilizer tail fins
+        ctx.fillStyle = '#181924';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-19, -7); ctx.lineTo(-24, -15); ctx.lineTo(-8, -8); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-19, 7); ctx.lineTo(-24, 15); ctx.lineTo(-8, 8); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Chunky Red-and-Black Rocket Fuselage
+        ctx.fillStyle = '#252638';
+        roundRect(ctx, -19, -8, 30, 16, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Yellow hazard band
+        ctx.fillStyle = '#ffd229';
+        ctx.fillRect(-5, -7, 7, 14);
+
+        // Pointed Crimson Carnage Warhead Nose Cone!
+        ctx.fillStyle = '#e6192e';
+        ctx.beginPath();
+        ctx.moveTo(9, -8.5);
+        ctx.quadraticCurveTo(22, -6, 28, 0);
+        ctx.quadraticCurveTo(22, 6, 9, 8.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Glossy white highlight on warhead
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.beginPath();
+        ctx.ellipse(15, -3, 5, 1.8, -0.2, 0, Math.PI * 2);
+        ctx.fill();
       } else if (pr.kind === 'handweb') {
         // Carnage's Hand-Shot Sticky Symbiote Spider-Web Net Projectile!
         ctx.rotate(-t * 10);
@@ -3349,6 +3608,9 @@
 
       ctx.save();
       ctx.translate(exp.x, exp.y);
+      if (exp.scale && exp.scale !== 1) {
+        ctx.scale(exp.scale, exp.scale);
+      }
 
       // 1. Blinding EMP White-Cyan Core Flash (0..0.28)
       if (prog < 0.35) {

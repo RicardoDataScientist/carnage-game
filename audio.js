@@ -296,6 +296,51 @@
       });
     }
 
+    mechaTransform() {
+      this.init();
+      // Robotic power-up transformation chime + hydraulic lock-in!
+      this._playNoise(0.14, 0.14, 1200);
+      [220, 330, 440, 660, 880].forEach((f, i) => {
+        this._playTone({
+          type: 'sawtooth',
+          freqStart: f,
+          freqEnd: f * 1.08,
+          duration: 0.12,
+          volume: 0.11,
+          delay: i * 0.045
+        });
+      });
+    }
+
+    machineGun() {
+      this.init();
+      // Punchy arcade gatling rapid-fire burst!
+      this._playNoise(0.045, 0.12, 1900);
+      this._playTone({ type: 'square', freqStart: 280, freqEnd: 95, duration: 0.05, volume: 0.11 });
+    }
+
+    flamethrower() {
+      this.init();
+      // Roaring continuous flamethrower whoosh
+      this._playNoise(0.14, 0.13, 620);
+      this._playTone({ type: 'sawtooth', freqStart: 185, freqEnd: 105, duration: 0.13, volume: 0.07 });
+    }
+
+    missileLaunch() {
+      this.init();
+      // Rocket thruster ignition whoosh + rising whistle!
+      this._playNoise(0.24, 0.16, 1100);
+      this._playTone({ type: 'sawtooth', freqStart: 260, freqEnd: 740, duration: 0.22, volume: 0.11 });
+    }
+
+    missileExplode() {
+      this.init();
+      // Deep punchy comic rocket BOOM!
+      this._playTone({ type: 'sine', freqStart: 145, freqEnd: 34, duration: 0.36, volume: 0.22 });
+      this._playNoise(0.32, 0.2, 260);
+      this._playNoise(0.2, 0.14, 720, 0.06);
+    }
+
     victory() {
       this.init();
       const melody = [523.25, 659.25, 783.99, 659.25, 1046.5];

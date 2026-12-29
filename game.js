@@ -35,9 +35,14 @@
         giantFill: document.getElementById('hud-giant-fill'),
         giantTime: document.getElementById('hud-giant-time'),
         mechaBox: document.getElementById('hud-mecha-box'),
+        btnCarnageMecha: document.getElementById('btn-carnage-mecha'),
         trexChoiceOverlay: document.getElementById('trex-choice-overlay'),
         keycapDock: document.getElementById('keycap-dock'),
         dockLblB: document.getElementById('dock-lbl-b'),
+        dockLblWebshot: document.getElementById('dock-lbl-webshot'),
+        dockIcoV: document.getElementById('dock-ico-v'),
+        dockKeyMecha: document.getElementById('dock-key-mecha'),
+        dockLblMecha: document.getElementById('dock-lbl-mecha'),
         dockIco0: document.getElementById('dock-ico-0'),
         dockIcoComma: document.getElementById('dock-ico-comma'),
         dockKeySuper: document.getElementById('dock-key-super'),
@@ -283,6 +288,12 @@
           this._exitMechaTrex();
         });
       }
+      if (this.ui.btnCarnageMecha) {
+        this.ui.btnCarnageMecha.addEventListener('click', (e) => {
+          e.currentTarget.blur();
+          this.toggleCarnageMecha();
+        });
+      }
     }
 
     _bindInputs() {
@@ -382,6 +393,12 @@
           }
           return;
         }
+        // Press M anytime to transform between Carnage <-> LEGO Carnage Mecha!
+        if (this.mode === 'playing' && e.code === 'KeyM') {
+          e.preventDefault();
+          this.toggleCarnageMecha();
+          return;
+        }
         // Press E to hop back out of the Mecha T-Rex anytime!
         if (this.mode === 'playing' && e.code === 'KeyE' && this.state.player && this.state.player.inMechaTrex) {
           e.preventDefault();
@@ -459,6 +476,13 @@
               p.facing = worldPt.x >= p.x + p.w / 2 ? 1 : -1;
             }
             this._fireMechaBreath(3, worldPt);
+            return;
+          }
+          if (p && p.inCarnageMecha) {
+            const worldPt = this._clientToWorld(e.clientX, e.clientY);
+            if (worldPt) {
+              this._fireMechaMissile(worldPt);
+            }
             return;
           }
           const worldPt = this._clientToWorld(e.clientX, e.clientY);
@@ -810,6 +834,14 @@
           giantScale: 1,
           inMechaTrex: false,
           mechaFireFlash: 0,
+          inCarnageMecha: false,
+          mechaGunCooldown: 0,
+          mechaGunFlash: 0,
+          mechaFlameCooldown: 0,
+          mechaFlameFlash: 0,
+          mechaFlameSoundTimer: 0,
+          mechaMissileCooldown: 0,
+          mechaMissileFlash: 0,
           scaleX: 1,
           scaleY: 1,
           lastSafeX: template.spawn.x,
@@ -898,6 +930,7 @@
       this.ui.resultOverlay.classList.add('hidden');
       if (this.ui.trexChoiceOverlay) this.ui.trexChoiceOverlay.classList.add('hidden');
       this.pendingTrex = null;
+      this._lastUiMode = null;
       this.ui.hud.classList.remove('hidden');
       this.ui.bossWrap.classList.add('hidden');
       this.ui.stageName.textContent = template.shortName;
@@ -1187,6 +1220,13 @@
       if (p.tendrilTimer > 0) p.tendrilTimer = Math.max(0, p.tendrilTimer - dt);
       if (p.tendrilCooldown > 0) p.tendrilCooldown = Math.max(0, p.tendrilCooldown - dt);
       if (p.mechaFireFlash > 0) p.mechaFireFlash = Math.max(0, p.mechaFireFlash - dt);
+      if (p.mechaGunCooldown > 0) p.mechaGunCooldown = Math.max(0, p.mechaGunCooldown - dt);
+      if (p.mechaGunFlash > 0) p.mechaGunFlash = Math.max(0, p.mechaGunFlash - dt);
+      if (p.mechaFlameCooldown > 0) p.mechaFlameCooldown = Math.max(0, p.mechaFlameCooldown - dt);
+      if (p.mechaFlameFlash > 0) p.mechaFlameFlash = Math.max(0, p.mechaFlameFlash - dt);
+      if (p.mechaFlameSoundTimer > 0) p.mechaFlameSoundTimer = Math.max(0, p.mechaFlameSoundTimer - dt);
+      if (p.mechaMissileCooldown > 0) p.mechaMissileCooldown = Math.max(0, p.mechaMissileCooldown - dt);
+      if (p.mechaMissileFlash > 0) p.mechaMissileFlash = Math.max(0, p.mechaMissileFlash - dt);
       if (p.grappleCooldown > 0) p.grappleCooldown = Math.max(0, p.grappleCooldown - dt);
       if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
       if (p.rescueTimer > 0) p.rescueTimer = Math.max(0, p.rescueTimer - dt);
@@ -1238,14 +1278,16 @@
         this._spawnBurst(p.x + p.w / 2, p.y + p.h / 2, 20, '#ffd229', 'star');
       }
 
-      // Screen-Wide Symbiote Tendril Storm (or Mega 7-Fireball Fan if piloting Mecha T-Rex!)
-      if ((this._justPressed('tendrilStorm') || this.tendrilBuffer > 0) && p.tendrilCooldown <= 0) {
+      // Screen-Wide Symbiote Tendril Storm (or Explosive Missile in Carnage Mecha / Mega 7-Fireball in Mecha T-Rex!)
+      if ((this._justPressed('tendrilStorm') || this.tendrilBuffer > 0) && (p.inCarnageMecha ? p.mechaMissileCooldown <= 0 : p.tendrilCooldown <= 0)) {
         this.tendrilBuffer = 0;
         if (p.inMechaTrex) {
           p.tendrilCooldown = 1.1;
           this._fireMechaBreath(7, null);
           if (typeof this.sound.dinoRoar === 'function') this.sound.dinoRoar();
           this._spawnPopup(p.x + p.w / 2 + p.facing * 180, p.y - 320, '🔥 MEGA FOGO!', '#ffd229', '#e6192e', 52);
+        } else if (p.inCarnageMecha) {
+          this._fireMechaMissile(null);
         } else {
           p.tendrilTimer = 0.62;
           p.tendrilCooldown = 1.4;
@@ -1270,37 +1312,54 @@
         p.jumpBuffer = 0.14;
       }
 
-      // Hand-Web Trap Shot (KeyV / Num 1): shoots sticky webbing from Carnage's hands to bind enemies!
-      if ((this._justPressed('webShot') || this.webShotBuffer > 0) && p.webShotCooldown <= 0 && !p.inMechaTrex) {
-        this.webShotBuffer = 0;
-        this._fireHandWeb(null);
-      }
-
-      // Attack Input: Breathe Fireballs when piloting Mecha T-Rex, else Symbiote Blade Slash!
-      if ((this._justPressed('attack') || this.attackBuffer > 0) && p.attackCooldown <= 0) {
-        this.attackBuffer = 0;
-        if (p.inMechaTrex) {
-          p.attackCooldown = 0.34;
-          this._fireMechaBreath(3, null);
-        } else {
-          p.attackTimer = 0.24;
-          p.attackCooldown = 0.30;
-          p.attackHitSet = new Set();
-          p.scaleX = 1.18;
-          p.scaleY = 0.9;
-          this.sound.whip();
+      if (p.inCarnageMecha) {
+        // =====================================================
+        // 🤖 LEGO CARNAGE MECHA ARSENAL!
+        // - Hold/Tap Num 0 / Z = 🔫 METRALHADORA (Rapid-Fire!)
+        // - Hold/Tap V / Num , = 🔥 LANÇADOR DE FOGO (Flamethrower!)
+        // - Tap B / Click      = 🚀 MÍSSIL QUE EXPLODE!
+        // =====================================================
+        if ((this.keys.attack || this.attackBuffer > 0) && p.mechaGunCooldown <= 0) {
+          this.attackBuffer = 0;
+          this._fireMechaMachineGun();
         }
-      }
+        if ((this.keys.webShot || this.keys.grapple || this.webShotBuffer > 0) && p.mechaFlameCooldown <= 0) {
+          this.webShotBuffer = 0;
+          this._fireMechaFlamethrower();
+        }
+      } else {
+        // Hand-Web Trap Shot (KeyV / Num 1): shoots sticky webbing from Carnage's hands to bind enemies!
+        if ((this._justPressed('webShot') || this.webShotBuffer > 0) && p.webShotCooldown <= 0 && !p.inMechaTrex) {
+          this.webShotBuffer = 0;
+          this._fireHandWeb(null);
+        }
 
-      // Grapple Key: Fireballs if piloting Mecha T-Rex, else Free Symbiote Web Swing!
-      if (this._justPressed('grapple') && !p.grappleTarget && p.grappleCooldown <= 0) {
-        if (p.inMechaTrex) {
-          if (p.attackCooldown <= 0) {
+        // Attack Input: Breathe Fireballs when piloting Mecha T-Rex, else Symbiote Blade Slash!
+        if ((this._justPressed('attack') || this.attackBuffer > 0) && p.attackCooldown <= 0) {
+          this.attackBuffer = 0;
+          if (p.inMechaTrex) {
             p.attackCooldown = 0.34;
             this._fireMechaBreath(3, null);
+          } else {
+            p.attackTimer = 0.24;
+            p.attackCooldown = 0.30;
+            p.attackHitSet = new Set();
+            p.scaleX = 1.18;
+            p.scaleY = 0.9;
+            this.sound.whip();
           }
-        } else {
-          this._startFreeWebSwing(null);
+        }
+
+        // Grapple Key: Fireballs if piloting Mecha T-Rex, else Free Symbiote Web Swing!
+        if (this._justPressed('grapple') && !p.grappleTarget && p.grappleCooldown <= 0) {
+          if (p.inMechaTrex) {
+            if (p.attackCooldown <= 0) {
+              p.attackCooldown = 0.34;
+              this._fireMechaBreath(3, null);
+            }
+          } else {
+            this._startFreeWebSwing(null);
+          }
         }
       }
 
@@ -1325,7 +1384,7 @@
       // - Press UP (↑ / W) while below a building roof to climb UP the facade
       // - Press DOWN (↓ / S) while standing right on a building roof to climb back DOWN the facade!
       const standingOnRoof = Boolean(bldg && p.onGround && Math.abs((p.y + p.h) - bldg.topY) <= 8);
-      if (!p.inMechaTrex && !p.grappleTarget && !p.climbing && bldg) {
+      if (!p.inMechaTrex && !p.inCarnageMecha && !p.grappleTarget && !p.climbing && bldg) {
         if (this.keys.up && p.y + p.h > bldg.topY + 18) {
           p.climbing = true;
           p.onGround = false;
@@ -1761,7 +1820,7 @@
         if (closeToFeet || withinGiantBody) {
           sb.collected = true;
           st.score += 120;
-          if (p.inMechaTrex) {
+          if (p.inMechaTrex || p.inCarnageMecha) {
             if (!isSuper) p.superEnergy = Math.min(100, p.superEnergy + 35);
             this.sound.star();
             this._spawnPopup(sb.x, sb.y - 38, '🍓 +SUPER!', '#ffd229', '#e6192e', 44);
@@ -1887,6 +1946,7 @@
         if (en.dead) continue;
         if (en.hitFlash > 0) en.hitFlash = Math.max(0, en.hitFlash - dt);
         if (en.hitCooldown > 0) en.hitCooldown = Math.max(0, en.hitCooldown - dt);
+        if ((en.flameTickCd || 0) > 0) en.flameTickCd = Math.max(0, en.flameTickCd - dt);
         if ((en.webHitAnim || 0) > 0) en.webHitAnim = Math.max(0, en.webHitAnim - dt);
 
         // Update Web-Trapped timers!
@@ -2332,6 +2392,7 @@
       p.vx = 0;
       p.vy = 0;
       p.inMechaTrex = true;
+      p.inCarnageMecha = false;
       p.mechaFireFlash = 0.35;
       p.climbing = false;
       p.grappleTarget = null;
@@ -2406,6 +2467,251 @@
       this._spawnBurst(mouthX, mouthY, 7, '#21d4fd', 'circle');
     }
 
+    toggleCarnageMecha() {
+      const p = this.state.player;
+      if (!p || this.mode !== 'playing') return;
+
+      if (p.inMechaTrex) {
+        p.inMechaTrex = false;
+        p.inCarnageMecha = true;
+      } else {
+        p.inCarnageMecha = !p.inCarnageMecha;
+      }
+
+      p.climbing = false;
+      p.grappleTarget = null;
+      p.attackTimer = 0;
+      p.tendrilTimer = 0;
+      p.webShotTimer = 0;
+      p.scaleX = 1.24;
+      p.scaleY = 0.84;
+
+      if (p.inCarnageMecha) {
+        p.giantTimer = 0;
+        p.giantStage = 0;
+        p.giantScale = 1;
+        if (typeof this.sound.mechaTransform === 'function') this.sound.mechaTransform();
+        else this.sound.superActivate();
+        this._addShake(8, 0.24);
+        this._spawnPopup(p.x + p.w / 2, p.y - 165, '🤖 CARNAGE MECHA!', '#ffd229', '#e6192e', 50);
+        this._spawnBurst(p.x + p.w / 2, p.y - 60, 26, '#e6192e', 'star');
+        this._spawnBurst(p.x + p.w / 2, p.y - 60, 18, '#ffd229', 'confetti');
+        this.showToast('🤖 CARNAGE MECHA! [Num 0] 🔫 METRALHADORA • [V] 🔥 FOGO • [B] 🚀 MÍSSIL!', 3.2);
+      } else {
+        p.vy = Math.min(p.vy, -320);
+        p.jumpsLeft = 2;
+        if (typeof this.sound.mechaTransform === 'function') this.sound.mechaTransform();
+        else this.sound.jump();
+        this._addShake(5, 0.16);
+        this._spawnPopup(p.x + p.w / 2, p.y - 36, '🕷️ CARNAGE!', '#ffffff', '#e6192e', 40);
+        this._spawnBurst(p.x + p.w / 2, p.y + 10, 18, '#e6192e', 'circle');
+        this.showToast('🕷️ Modo Carnage ativado! Aperte [M] quando quiser voltar ao Mecha!', 2.2);
+      }
+      this._updateHUD();
+    }
+
+    _fireMechaMachineGun() {
+      const st = this.state;
+      const p = st.player;
+      if (!p || !p.inCarnageMecha) return;
+
+      const pcx = p.x + p.w / 2;
+      const bottomY = p.y + p.h;
+      const gunX = pcx + p.facing * 72;
+      const gunY = bottomY - 106;
+      const spread = (Math.random() - 0.5) * 0.08;
+      const ang = (p.facing === 1 ? 0 : Math.PI) + spread;
+      const spd = 980;
+
+      p.mechaGunCooldown = 0.085;
+      p.mechaGunFlash = 0.08;
+
+      st.projectiles.push({
+        kind: 'bullet',
+        x: gunX,
+        y: gunY,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        r: 9,
+        gravity: 0,
+        friendly: true,
+        fromCarnageMecha: true,
+        life: 0.95
+      });
+
+      if (typeof this.sound.machineGun === 'function') this.sound.machineGun();
+      // Ejected hot brass shell spark
+      this._spawnParticle(
+        gunX - p.facing * 12,
+        gunY - 6,
+        -p.facing * (70 + Math.random() * 60),
+        -150 - Math.random() * 80,
+        '#ffd229',
+        3.5,
+        0.35,
+        'confetti'
+      );
+    }
+
+    _fireMechaFlamethrower() {
+      const st = this.state;
+      const p = st.player;
+      if (!p || !p.inCarnageMecha) return;
+
+      const pcx = p.x + p.w / 2;
+      const bottomY = p.y + p.h;
+      const nozzleX = pcx + p.facing * 70;
+      const nozzleY = bottomY - 114;
+
+      p.mechaFlameCooldown = 0.055;
+      p.mechaFlameFlash = 0.14;
+
+      for (let k = 0; k < 2; k++) {
+        const spread = (Math.random() - 0.5) * 0.34;
+        const baseAng = p.facing === 1 ? 0.04 : Math.PI - 0.04;
+        const ang = baseAng + spread;
+        const spd = 430 + Math.random() * 145;
+        st.projectiles.push({
+          kind: 'flame',
+          x: nozzleX,
+          y: nozzleY + (Math.random() - 0.5) * 14,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          r: 20,
+          gravity: -75,
+          friendly: true,
+          fromCarnageMecha: true,
+          life: 0.48,
+          maxLife: 0.48
+        });
+      }
+
+      if (p.mechaFlameSoundTimer <= 0) {
+        p.mechaFlameSoundTimer = 0.14;
+        if (typeof this.sound.flamethrower === 'function') this.sound.flamethrower();
+        else if (typeof this.sound.fireBreath === 'function') this.sound.fireBreath();
+      }
+    }
+
+    _fireMechaMissile(aimWorldPt = null) {
+      const st = this.state;
+      const p = st.player;
+      if (!p || !p.inCarnageMecha || p.mechaMissileCooldown > 0) return;
+
+      const pcx = p.x + p.w / 2;
+      const bottomY = p.y + p.h;
+      if (aimWorldPt && Math.abs(aimWorldPt.x - pcx) > 16) {
+        p.facing = aimWorldPt.x >= pcx ? 1 : -1;
+      }
+
+      const podX = pcx + p.facing * 32;
+      const podY = bottomY - 168;
+
+      let ang = p.facing === 1 ? 0.04 : Math.PI - 0.04;
+      if (aimWorldPt) {
+        ang = Math.atan2(aimWorldPt.y - podY, aimWorldPt.x - podX);
+      } else {
+        // Gentle smart aim toward closest bandit or Mecha T-Rex ahead!
+        let best = null;
+        let bestD = 880;
+        for (const en of st.enemies) {
+          if (en.dead) continue;
+          const dx = (en.x + en.w / 2) - pcx;
+          if (dx * p.facing < -20) continue;
+          const d = Math.abs(dx);
+          if (d < bestD) {
+            bestD = d;
+            best = en;
+          }
+        }
+        if (best) {
+          ang = Math.atan2((best.y + best.h * 0.45) - podY, (best.x + best.w / 2) - podX);
+        }
+      }
+
+      const spd = 560;
+      p.mechaMissileCooldown = 0.5;
+      p.mechaMissileFlash = 0.24;
+      p.scaleX = 0.92;
+      p.scaleY = 1.08;
+
+      st.projectiles.push({
+        kind: 'missile',
+        x: podX,
+        y: podY,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        r: 16,
+        gravity: 30,
+        friendly: true,
+        fromCarnageMecha: true,
+        life: 2.1,
+        maxLife: 2.1
+      });
+
+      if (typeof this.sound.missileLaunch === 'function') this.sound.missileLaunch();
+      else this.sound.whip();
+      this._addShake(5, 0.14);
+      this._spawnBurst(podX, podY, 8, '#ffd229', 'circle');
+      this._spawnPopup(podX + p.facing * 20, podY - 26, '🚀 MÍSSIL!', '#ffd229', '#e6192e', 34);
+    }
+
+    _explodeMissile(x, y) {
+      const st = this.state;
+      const p = st.player;
+
+      // Juicy scaled comic fireball + shockwave explosion!
+      if (!st.explosions) st.explosions = [];
+      st.explosions.push({
+        x,
+        y,
+        scale: 0.48,
+        life: 0.72,
+        maxLife: 0.72,
+        puffs: [
+          { ox: 0, oy: 0, r: 92, delay: 0.0, dur: 0.58 },
+          { ox: -72, oy: -42, r: 68, delay: 0.05, dur: 0.54 },
+          { ox: 75, oy: -38, r: 72, delay: 0.08, dur: 0.56 },
+          { ox: -52, oy: 48, r: 62, delay: 0.11, dur: 0.52 },
+          { ox: 58, oy: 46, r: 64, delay: 0.14, dur: 0.52 }
+        ]
+      });
+
+      if (typeof this.sound.missileExplode === 'function') this.sound.missileExplode();
+      else this.sound.crateBreak();
+      this._addShake(11, 0.28);
+      this._spawnPopup(x, y - 34, 'BOOM! 💥', '#ffffff', '#ff3a00', 46);
+      this._spawnBurst(x, y, 22, '#ff5a00', 'star');
+      this._spawnBurst(x, y, 16, '#ffd229', 'confetti');
+
+      // Splash Damage Radius (165px) blasts ALL bandits, crates, Mecha T-Rex & Boss in range!
+      const blastR = 165;
+      for (const cr of st.crates) {
+        if (!cr.broken && Math.hypot((cr.x + cr.w / 2) - x, (cr.y + cr.h / 2) - y) <= blastR) {
+          cr.broken = true;
+          st.score += 40;
+          st.orbs.push({ x: cr.x + cr.w / 2, y: cr.y + 8, collected: false });
+        }
+      }
+      for (const en of st.enemies) {
+        if (en.dead) continue;
+        const closestX = Math.max(en.x, Math.min(x, en.x + en.w));
+        const closestY = Math.max(en.y, Math.min(y, en.y + en.h));
+        if (Math.hypot(closestX - x, closestY - y) <= blastR) {
+          const dmg = en.type === 'trex' ? 8 : 1;
+          this._hitEnemy(en, dmg, en.type === 'trex' ? '-8 MÍSSIL! 💥' : 'BOOM!');
+        }
+      }
+      if (st.boss && st.bossActive && st.boss.state !== 'defeated') {
+        const b = st.boss;
+        const cx = Math.max(b.x, Math.min(x, b.x + b.w));
+        const cy = Math.max(b.y, Math.min(y, b.y + b.h));
+        if (Math.hypot(cx - x, cy - y) <= blastR) {
+          this._damageBoss(2, '🚀 BOOM!');
+        }
+      }
+    }
+
     _updateProjectiles(dt) {
       const st = this.state;
       const p = st.player;
@@ -2418,6 +2724,28 @@
         pr.vy += (pr.gravity || 0) * dt;
         pr.x += pr.vx * dt;
         pr.y += pr.vy * dt;
+
+        // Smoke trail & ground detonation for Carnage Mecha Explosive Missiles!
+        if (pr.kind === 'missile') {
+          if (Math.random() < 0.72) {
+            this._spawnParticle(
+              pr.x - Math.cos(Math.atan2(pr.vy, pr.vx)) * 22,
+              pr.y - Math.sin(Math.atan2(pr.vy, pr.vx)) * 22,
+              (Math.random() - 0.5) * 45,
+              -20 - Math.random() * 40,
+              Math.random() < 0.45 ? '#ffd229' : '#d8dce8',
+              4.5 + Math.random() * 3.5,
+              0.32,
+              'circle'
+            );
+          }
+          const gY = (st.level && st.level.groundY) || 580;
+          if (pr.y + pr.r >= gY) {
+            this._explodeMissile(pr.x, gY - 8);
+            st.projectiles.splice(i, 1);
+            continue;
+          }
+        }
 
         // Bounce web balls on arena floor!
         if (pr.kind === 'web' && st.level.bossArena && pr.y + pr.r >= st.level.bossArena.floorY) {
@@ -2446,6 +2774,36 @@
         // Friendly projectile hits enemies, crates, or boss!
         if (pr.friendly) {
           let consumed = false;
+          if (pr.kind === 'missile') {
+            let hitSomething = false;
+            for (const cr of st.crates) {
+              if (!cr.broken && this._overlaps(pr.x - pr.r, pr.y - pr.r, pr.r * 2, pr.r * 2, cr.x, cr.y, cr.w, cr.h)) {
+                hitSomething = true;
+                break;
+              }
+            }
+            if (!hitSomething) {
+              for (const en of st.enemies) {
+                if (!en.dead && this._overlaps(pr.x - pr.r, pr.y - pr.r, pr.r * 2, pr.r * 2, en.x, en.y, en.w, en.h)) {
+                  hitSomething = true;
+                  break;
+                }
+              }
+            }
+            if (!hitSomething && st.boss && st.bossActive && st.boss.state !== 'defeated') {
+              const b = st.boss;
+              if (this._overlaps(pr.x - pr.r, pr.y - pr.r, pr.r * 2, pr.r * 2, b.x, b.y, b.w, b.h)) {
+                hitSomething = true;
+              }
+            }
+            if (hitSomething || pr.life <= 0) {
+              this._explodeMissile(pr.x, pr.y);
+              st.projectiles.splice(i, 1);
+              continue;
+            }
+            continue;
+          }
+
           if (pr.kind !== 'handweb') {
             for (const cr of st.crates) {
               if (!cr.broken && this._overlaps(pr.x - pr.r, pr.y - pr.r, pr.r * 2, pr.r * 2, cr.x, cr.y, cr.w, cr.h)) {
@@ -2462,12 +2820,21 @@
             if (!en.dead && this._overlaps(pr.x - pr.r, pr.y - pr.r, pr.r * 2, pr.r * 2, en.x, en.y, en.w, en.h)) {
               if (pr.kind === 'handweb') {
                 this._webTrapEnemy(en, pr.x, pr.y);
+                consumed = true;
+              } else if (pr.kind === 'flame') {
+                if (en.type !== 'trex' || (en.flameTickCd || 0) <= 0) {
+                  en.flameTickCd = 0.14;
+                  this._hitEnemy(en, 1, '🔥 FOGO!');
+                }
+              } else if (pr.kind === 'bullet') {
+                this._hitEnemy(en, 1, en.type === 'trex' ? `${Math.max(0, en.hp - 1)}/${en.maxHp}` : 'RATATA!');
+                consumed = true;
               } else {
                 const dmg = en.type === 'trex' ? (pr.fromMecha ? 5 : 2) : 1;
                 this._hitEnemy(en, dmg, pr.fromMecha ? '🔥 TORRADO!' : 'ZAP!');
+                consumed = true;
               }
-              consumed = true;
-              break;
+              if (consumed) break;
             }
           }
           if (!consumed && st.boss && st.bossActive && st.boss.state !== 'defeated') {
@@ -2475,6 +2842,10 @@
             if (this._overlaps(pr.x - pr.r, pr.y - pr.r, pr.r * 2, pr.r * 2, b.x, b.y, b.w, b.h)) {
               if (pr.kind === 'handweb') {
                 this._damageBoss(1, 'TEIA NA TEIA! 🕸️');
+              } else if (pr.kind === 'flame') {
+                this._damageBoss(1, '🔥 FOGO!');
+              } else if (pr.kind === 'bullet') {
+                this._damageBoss(1, '🔫 RATATA!');
               } else {
                 this._damageBoss(pr.fromMecha ? 3 : 2, pr.fromMecha ? '🔥 FOGO T-REX!' : 'SUPER REBATE!');
               }
@@ -2859,10 +3230,12 @@
       const lv = st.level;
       const nearTrex = this._getNearbyTrex();
 
-      // Dynamic cinematic zoom: pulls back progressively across 3 strawberry stages, Mecha T-Rex, or Wild T-Rex!
+      // Dynamic cinematic zoom: pulls back progressively across 3 strawberry stages, Carnage Mecha, Mecha T-Rex, or Wild T-Rex!
       let targetZoom = 1.46;
       if (p.inMechaTrex || nearTrex || (p.giantTimer > 0 && (p.giantStage || 0) >= 3)) {
         targetZoom = 0.84;
+      } else if (p.inCarnageMecha) {
+        targetZoom = 1.12;
       } else if (p.giantTimer > 0 && p.giantStage === 2) {
         targetZoom = 1.04;
       } else if (p.giantTimer > 0 && p.giantStage === 1) {
@@ -2887,7 +3260,7 @@
         targetY = 665 - viewH;
       } else {
         targetX = p.x + p.w / 2 - viewW * 0.34 + p.facing * 52;
-        const gs = p.inMechaTrex ? 3.55 : (p.giantScale || 1);
+        const gs = p.inMechaTrex ? 3.55 : (p.inCarnageMecha ? 2.0 : (p.giantScale || 1));
         const focusY = p.y + p.h - 42 * gs;
         targetY = focusY - viewH * 0.56;
       }
@@ -2914,12 +3287,22 @@
       this.ui.superFill.classList.toggle('ready', superReady || p.superTimer > 0);
       this.ui.superHint.classList.toggle('hidden', !superReady);
 
-      // Giant Strawberry 10s Countdown HUD & Piloting Mecha T-Rex HUD!
+      // Giant Strawberry 10s Countdown HUD, Carnage Mecha Toggle Button & Piloting Mecha T-Rex HUD!
+      const uiMode = p.inCarnageMecha ? 'mecha' : (p.inMechaTrex ? 'trex' : 'carnage');
+      const uiModeChanged = this._lastUiMode !== uiMode;
+      this._lastUiMode = uiMode;
+
       if (this.ui.mechaBox) {
         this.ui.mechaBox.classList.toggle('hidden', !p.inMechaTrex);
       }
+      if (uiModeChanged && this.ui.btnCarnageMecha) {
+        this.ui.btnCarnageMecha.classList.toggle('active', Boolean(p.inCarnageMecha));
+        this.ui.btnCarnageMecha.innerHTML = p.inCarnageMecha
+          ? '🕷️ VOLTAR CARNAGE <kbd>M</kbd>'
+          : '🤖 CARNAGE MECHA <kbd>M</kbd>';
+      }
       if (this.ui.giantBox && this.ui.giantFill && this.ui.giantTime) {
-        const isGiant = p.giantTimer > 0 && !p.inMechaTrex;
+        const isGiant = p.giantTimer > 0 && !p.inMechaTrex && !p.inCarnageMecha;
         this.ui.giantBox.classList.toggle('hidden', !isGiant);
         if (isGiant) {
           const stage = Math.min(3, Math.max(1, p.giantStage || 1));
@@ -2967,22 +3350,34 @@
         this.ui.bossWrap.classList.add('hidden');
       }
 
-      // Touch button contextual highlights & Mecha T-Rex mode labels!
+      // Touch button contextual highlights & Carnage Mecha / Mecha T-Rex mode labels!
       this.ui.touchGrapple.classList.toggle('highlight', true);
       this.ui.touchSuper.classList.toggle('ready', superReady || p.superTimer > 0);
-      if (this.ui.touchWebshot) {
-        this.ui.touchWebshot.style.opacity = p.inMechaTrex ? '0.35' : '';
-      }
-      if (this.ui.touchTendril) {
-        const sp = this.ui.touchTendril.querySelector('span');
-        if (sp) sp.textContent = p.inMechaTrex ? 'MEGA 🔥' : 'TENTÁC.';
-      }
-      if (this.ui.touchAttack) {
-        const sp = this.ui.touchAttack.querySelector('span');
-        if (sp) sp.textContent = p.inMechaTrex ? 'FOGO 🔥' : 'GOLPE';
+      if (uiModeChanged) {
+        if (this.ui.touchWebshot) {
+          this.ui.touchWebshot.style.opacity = p.inMechaTrex ? '0.35' : '';
+          this.ui.touchWebshot.innerHTML = p.inCarnageMecha
+            ? '🔥<span>FOGO</span>'
+            : '🕸️<span>PRENDER</span>';
+        }
+        if (this.ui.touchTendril) {
+          this.ui.touchTendril.innerHTML = p.inCarnageMecha
+            ? '🚀<span>MÍSSIL</span>'
+            : (p.inMechaTrex ? '🔥<span>MEGA 🔥</span>' : '🦑<span>TENTÁC.</span>');
+        }
+        if (this.ui.touchGrapple) {
+          this.ui.touchGrapple.innerHTML = (p.inCarnageMecha || p.inMechaTrex)
+            ? '🔥<span>FOGO</span>'
+            : '🕸️<span>BALANÇO</span>';
+        }
+        if (this.ui.touchAttack) {
+          this.ui.touchAttack.innerHTML = p.inCarnageMecha
+            ? '🔫<span>METRALH.</span>'
+            : (p.inMechaTrex ? '🔥<span>FOGO 🔥</span>' : '💥<span>GOLPE</span>');
+        }
       }
 
-      // Live Visual Keycap Dock (PC): lights up pressed keys & adapts icons when piloting Mecha T-Rex!
+      // Live Visual Keycap Dock (PC): lights up pressed keys & adapts icons for Carnage Mecha / Mecha T-Rex!
       if (this.ui.vkeys && this.ui.vkeys.length) {
         for (const el of this.ui.vkeys) {
           const k = el.dataset.vkey;
@@ -2992,25 +3387,39 @@
       if (this.ui.dockKeySuper) {
         this.ui.dockKeySuper.classList.toggle('vk-ready-glow', superReady || p.superTimer > 0);
       }
+      if (this.ui.dockKeyMecha) {
+        this.ui.dockKeyMecha.classList.toggle('vk-mecha-on', Boolean(p.inCarnageMecha));
+      }
+      if (this.ui.dockLblMecha) {
+        this.ui.dockLblMecha.textContent = p.inCarnageMecha ? '🕷️ Carnage' : '🤖 Mecha';
+      }
       if (this.ui.dockGroupExit) {
         this.ui.dockGroupExit.classList.toggle('hidden', !p.inMechaTrex);
       }
       if (this.ui.dockGroupWebshot) {
         this.ui.dockGroupWebshot.classList.toggle('hidden', p.inMechaTrex);
       }
+      if (this.ui.dockIcoV) {
+        this.ui.dockIcoV.textContent = p.inCarnageMecha ? '🔥' : '🕸️';
+      }
+      if (this.ui.dockLblWebshot) {
+        this.ui.dockLblWebshot.textContent = p.inCarnageMecha ? '🔥 Fogo' : '🕸️ Prender';
+      }
       if (this.ui.dockLblB) {
-        this.ui.dockLblB.textContent = p.inMechaTrex ? '🔥 Mega Fogo' : '🦑 Tentáculos';
+        this.ui.dockLblB.textContent = p.inCarnageMecha
+          ? '🚀 Míssil'
+          : (p.inMechaTrex ? '🔥 Mega Fogo' : '🦑 Tentáculos');
       }
       if (this.ui.dockIco0) {
-        this.ui.dockIco0.textContent = p.inMechaTrex ? '🔥' : '💥';
+        this.ui.dockIco0.textContent = p.inCarnageMecha ? '🔫' : (p.inMechaTrex ? '🔥' : '💥');
       }
       if (this.ui.dockIcoComma) {
-        this.ui.dockIcoComma.textContent = p.inMechaTrex ? '🔥' : '🕸️';
+        this.ui.dockIcoComma.textContent = (p.inCarnageMecha || p.inMechaTrex) ? '🔥' : '🕸️';
       }
       if (this.ui.dockLblNum) {
-        this.ui.dockLblNum.textContent = p.inMechaTrex
-          ? 'Numérico: 🔥 • 🔥 • 🌪️'
-          : 'Numérico: 💥 • 🕸️ • 🌪️';
+        this.ui.dockLblNum.textContent = p.inCarnageMecha
+          ? 'Numérico: 🔫 • 🔥 • 🌪️'
+          : (p.inMechaTrex ? 'Numérico: 🔥 • 🔥 • 🌪️' : 'Numérico: 💥 • 🕸️ • 🌪️');
       }
     }
 

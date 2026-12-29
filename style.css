@@ -845,6 +845,56 @@ kbd {
   border-color: var(--ink);
 }
 
+.vk-mecha {
+  min-width: 40px;
+  height: 38px;
+  font-size: 0.96rem;
+  background: linear-gradient(180deg, #2b2d42 0%, #12121d 100%);
+  color: #ffd229;
+  border-color: var(--carnage-red);
+  text-shadow: 1px 1px 0 #000;
+}
+
+.vk-mecha.vk-mecha-on {
+  background: linear-gradient(180deg, #ff3a4d 0%, #990817 100%);
+  color: #ffffff;
+  border-color: #ffd229;
+  box-shadow: 0 0 12px rgba(255, 210, 41, 0.85);
+}
+
+.mecha-toggle-btn {
+  background: linear-gradient(90deg, #1b1d2e 0%, #a80d1e 100%);
+  color: #ffd229;
+  border-color: #ffd229;
+  font-size: 0.8rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.mecha-toggle-btn:hover {
+  transform: translate(-1px, -1px);
+  filter: brightness(1.15);
+}
+
+.mecha-toggle-btn:active {
+  transform: translate(2px, 2px);
+}
+
+.mecha-toggle-btn kbd {
+  background: #ffd229;
+  color: var(--ink);
+  font-size: 0.72rem;
+  padding: 1px 5px;
+}
+
+.mecha-toggle-btn.active {
+  background: linear-gradient(90deg, #e6192e 0%, #ff7b1c 100%);
+  color: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 0 14px rgba(255, 123, 28, 0.7), 4px 4px 0 var(--ink);
+}
+
 .vk-numpad {
   display: grid;
   grid-template-columns: 48px 34px 36px;
